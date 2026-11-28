@@ -107,7 +107,7 @@ The minimum supported Rust version is 1.75 for the library and 1.89 for the comm
 
 - [openkannada.org/editor](https://openkannada.org/editor/) and [openkannada.org/nudi-to-unicode](https://openkannada.org/nudi-to-unicode/): the converter in the browser.
 - [openkannada.org/kannada-typing](https://openkannada.org/kannada-typing/): type Kannada with English letters.
-- [Neha Sans, Neha Serif](https://github.com/openkannada/noto-kannada-fork) and [Gari](https://github.com/openkannada/gari-font): Kannada fonts to set converted text in.
+- [Neha Sans, Neha Serif](https://github.com/openkannada/neha-fonts) and [Gari](https://github.com/openkannada/gari-font): Kannada fonts to set converted text in.
 - [font-health-action](https://github.com/openkannada/font-health-action): fontqa's shaping tests as a GitHub Action.
 - [Homebrew tap](https://github.com/openkannada/homebrew-tap): `brew install openkannada/tap/kannadi`.
 
