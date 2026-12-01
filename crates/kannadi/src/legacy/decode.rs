@@ -762,6 +762,22 @@ mod tests {
     }
 
     #[test]
+    fn kan_eng_builds_ye_on_either_circle() {
+        for codes in [[0xF9, 0xE1, 0xE5, 0xE1], [0x8C, 0xE1, 0xE5, 0xE1]] {
+            let c = kan_eng(&codes);
+            assert!(c.is_clean(), "{c:?}");
+            assert_eq!(c.text, "ಯೆ");
+        }
+        let c = kan_eng(&[0xB8, 0xE5, 0xF9, 0xE1, 0xE5, 0xE1, 0xF9, 0xB6, 0xDC, 0xE1]);
+        assert!(c.is_clean(), "{c:?}");
+        assert_eq!(c.text, "ನೆಯೆಂದು");
+        let e = super::super::from_unicode("ಯೆ", Layout::KanEng);
+        assert!(e.is_clean(), "{e:?}");
+        let back = to_unicode(&e.text, Layout::KanEng, &Options::default());
+        assert_eq!(back.text, "ಯೆ");
+    }
+
+    #[test]
     fn kan_eng_reads_both_typings_of_ma_and_keeps_latin() {
         for (codes, text) in [
             (&[0xC9, 0xDC, 0xE1][..], "ಮ"),
