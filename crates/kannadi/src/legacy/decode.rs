@@ -415,8 +415,14 @@ impl Syllable {
             .filter(|&c| class(c) == Class::VowelSign)
             .count();
         let on_vowel = head.is_some_and(|c| class(c) == Class::Vowel);
+        let repeated_mod = self
+            .mods
+            .chars()
+            .zip(self.mods.chars().skip(1))
+            .any(|(a, b)| a == b);
         let valid = !(self.needs_sign && !self.signed)
             && vowel_signs <= 1
+            && !repeated_mod
             && !(on_vowel && (self.arka || self.signed || !self.ottus.is_empty()));
         out.push_str(&composed);
         out.push_str(&self.rejected);
@@ -628,6 +634,17 @@ mod tests {
             assert!(!report(input).malformed.is_empty(), "{input:?}");
         }
         assert!(report("PÉÆÃ").is_clean());
+    }
+
+    #[test]
+    fn a_repeated_modifier_is_malformed() {
+        let c = report("PÀAA");
+        assert_eq!(c.text, "ಕಂಂ");
+        assert_eq!(c.malformed, vec![0..9]);
+        let c = akruti(&[0xB6, 0xAA, 0xAA]);
+        assert_eq!(c.text, "ಲಿಂಂ");
+        assert_eq!(c.malformed.len(), 1);
+        assert!(report("PÀAB").is_clean());
     }
 
     #[test]
