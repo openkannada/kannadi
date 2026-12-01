@@ -136,14 +136,19 @@ A9	sign	ೕ
 F4	sign	ೖ
 F1	sign	ೌ
 # Typists often put a space (20, or the no-break space A0) before ೃ, ೖ and the
-# subscripts ಯ and ಮ, which draw under the glyph before them. After a syllable, the space
-# is not text.
+# subscripts ಯ, ಮ, ರ and ತೖ, which draw under the glyph before them. After a syllable,
+# the space is not text.
 20 BD	sign	ೃ	read
 20 F4	sign	ೖ	read
 20 58	ottu	ಯ	read
 20 57	ottu	ಮ	read
 A0 58	ottu	ಯ	read
-# ೆ with the ೃ glyph under it reads as ೈ: ವೆೃರ್ is typed for ವೈರ್.
+20 5A	ottu	ರ	read
+A0 5A	ottu	ರ	read
+20 E8	ottu	ತೖ	read
+A0 E8	ottu	ತೖ	read
+# ೆ with the ೃ glyph under it reads as ೈ: ವೆೃರ್ is typed for ವೈರ್. The 2 join even with
+# a subscript, a space or the arkavattu typed between them.
 EA BD	sign	ೈ	read
 D2	sign	್
 # Modifiers
