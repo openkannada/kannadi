@@ -10,7 +10,7 @@ rust-version = "1.89"
 readme = "README.md"
 keywords = ["kannada", "doc", "rtf", "word", "nudi"]
 categories = ["parser-implementations", "text-processing", "internationalization"]
-include = ["src/**/*.rs", "README.md"]
+include = ["src/**/*.rs", "README.md", "LICENSE-MIT", "LICENSE-APACHE"]
 
 [features]
 # Builds small .doc files for tests, in this crate and in kannadi-cli. Not a stable API.
@@ -19,4 +19,4 @@ test-files = []
 [dependencies]
 anyhow = { version = "1.0.104", default-features = false }
 cfb = "0.16.0"
-kannadi = { path = "../kannadi", version = "0.1.0" }
+kannadi.workspace = true

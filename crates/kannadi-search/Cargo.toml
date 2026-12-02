@@ -10,7 +10,7 @@ rust-version = "1.88"
 readme = "README.md"
 keywords = ["kannada", "search", "tokenizer", "stemmer", "tantivy"]
 categories = ["text-processing", "internationalization"]
-include = ["src/**/*.rs", "data/*.tsv", "data/*.txt", "README.md"]
+include = ["src/**/*.rs", "data/*.tsv", "data/*.txt", "README.md", "LICENSE-MIT", "LICENSE-APACHE"]
 
 [features]
 # A tantivy TextAnalyzer: the tokenizer and the stemming filter.
@@ -19,7 +19,7 @@ tantivy = ["dep:tantivy"]
 build-data = []
 
 [dependencies]
-kannadi = { path = "../kannadi", version = "0.1.0" }
+kannadi.workspace = true
 tantivy = { version = "0.27.0", default-features = false, optional = true }
 unicode-segmentation = "1.13.3"
 

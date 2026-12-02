@@ -23,11 +23,11 @@ There is no contributor license agreement. You keep the copyright in your contri
 
 Releases are built by `.github/workflows/release.yml`, which [dist](https://opensource.axo.dev/cargo-dist/) generates from `dist-workspace.toml`. Run `dist generate` after changing that file.
 
-1. Set the new version in the root `Cargo.toml`, and in the `kannadi` dependency of `crates/kannadi-cli/Cargo.toml`.
+1. Set the new version in the root `Cargo.toml`, both as the workspace version and in `[workspace.dependencies]`, and in `crates/kannadi-py/Cargo.toml` and `crates/kannadi-wasm/npm/package.json`. Run `cargo update -w`, and `cargo update -p kannadi` in `crates/kannadi-py` and `crates/kannadi-cli/fuzz`, so the lock files follow.
 2. Run `KANNADI_BLESS=1 cargo test -p kannadi-cli` to rewrite the man pages and completion scripts in `crates/kannadi-cli/assets`, which carry the version.
 3. Give the changes under `Unreleased` in `CHANGELOG.md` a heading with the version and date.
 4. Push a tag such as `v0.1.0`. The workflow builds the archives for macOS, Linux and Windows with their checksums and the install scripts, creates the GitHub Release, and writes the Homebrew formula to `openkannada/homebrew-tap`. That last step needs a `HOMEBREW_TAP_TOKEN` secret that can push to the tap, and the tap needs at least 1 commit. A tag with a suffix, such as `v0.2.0-rc.1`, makes a prerelease and leaves the tap alone.
-5. Once the release is out, publish the crates: `cargo publish -p kannadi`, then `cargo publish -p kannadi-cli`. A version on crates.io cannot be replaced, so it goes last.
+5. Once the release is out, publish the crates in dependency order: `kannadi`, `kannadi-flow`, `kannadi-typing`, `kannadi-search`, then `kannadi-cli`, each with `cargo publish -p NAME --locked`. Run `cargo publish -p NAME --dry-run --locked` for each first; a crate's dry run passes only once the crates it depends on are on crates.io at the new version. A version on crates.io cannot be replaced, so this goes last.
 
 dist 0.34.0 writes `uses: $/.github/workflows/publish-homebrew.yml` in `release.yml`, which GitHub rejects. After running `dist generate`, change that line to `uses: ./.github/workflows/publish-homebrew.yml`. `allow-dirty = ["ci"]` in `dist-workspace.toml` lets dist accept the edit, and also stops `dist generate` from rewriting `release.yml`: remove it for the run, then put it back.
 

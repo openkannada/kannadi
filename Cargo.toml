@@ -5,12 +5,18 @@ members = ["crates/kannadi", "crates/kannadi-cli", "crates/kannadi-flow", "crate
 exclude = ["crates/kannadi-py", "crates/kannadi-search/eval"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 rust-version = "1.75"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/openkannada/kannadi"
 authors = ["The Open Kannada Authors"]
+
+# The workspace crates, at the workspace version, so a release changes 1 line.
+[workspace.dependencies]
+kannadi = { path = "crates/kannadi", version = "0.2.0" }
+kannadi-flow = { path = "crates/kannadi-flow", version = "0.2.0" }
+kannadi-typing = { path = "crates/kannadi-typing", version = "0.2.0", default-features = false }
 
 # Used by web/build.sh for the converter page.
 [profile.wasm]

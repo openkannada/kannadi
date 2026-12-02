@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 - 2026-12-03
+
+The crates.io 0.1.0 versions of `kannadi`, `kannadi-typing`, `kannadi-search` and `kannadi-cli`, published on 2026-12-01, were built from `aa965be`, a later commit than the 0.1.0 release, so they already had the normalization profile, `kannadi normalize`, `.doc` and `.rtf` reading in `kannadi to-unicode`, `kannadi-typing`, `kannadi type`, `kannadi-search`, the shorter README and the breaking change to `normalize` listed below. 0.2.0 adds the rest: `kannadi-flow`, `readWord` in WebAssembly, the converter fixes and the faster `best_layout`. The GitHub release, the install scripts and the Homebrew formula go from the 2026-11-18 0.1.0 to 0.2.0 with all of it.
 
 ### Added
 
@@ -15,6 +17,8 @@
 - `kannadi type`: the ranked Kannada words for words typed in English letters, with `--prev`, `-n` and `--scores`.
 - `kannadi-py`, Python bindings built with PyO3 and maturin, and an npm package of the WebAssembly bindings (`crates/kannadi-wasm/npm`), with CI jobs that build and test both. Neither is published yet.
 - `kannadi-search`, a new crate: search tokens for Kannada text. Legacy font lines are converted, words split at Unicode word boundaries without breaking an akshara, spelling variants fold to 1 key (the profile's search form, a nasal with virama for ಂ, digits, case), and noun endings are removed with kannada-morph's paradigms, guarded by Wikipedia word counts. A Tantivy `TextAnalyzer` behind the `tantivy` feature, and a Postgres `unaccent` rules file with an example setup. On 1,000 noun queries over held-out Kannada Wikipedia sentences: 98.5% recall and 98.6% precision, against 47.8% and 99.1% for charabia 0.10.0 and 46.8% and 100% for ICU; on Karnataka government PDF text in legacy fonts, 95.9% and 97.4%, where the others find nothing.
+- `kannadi-flow`, a new crate: the `.doc` and RTF readers moved out of `kannadi-cli`, with `Document::lines`, which sorts each run into legacy glyph codes with its layout or text to keep. `kannadi-cli` reads both formats through it, with output unchanged on 3,002 files.
+- `kannadi-wasm`: `readWord(bytes)` reads a `.doc` or RTF file into text segments, each with the layout to convert it in (none for text to keep) and whether its font draws Kannada digits.
 
 ### Fixed
 
@@ -28,6 +32,7 @@
 
 - The README is shorter: results, the parts of the workspace, supported fonts and install. The library guide moved to `docs/library.md`, the command-line guide to `docs/cli.md` and the editor page guide to `docs/editor.md`. The library guide's examples run as doctests.
 - `legacy::best_layout` (`bestLayout` in WebAssembly) is about 25 times faster natively and 18 times faster in WebAssembly: 10 MB of Nudi text takes 0.3 s natively, down from 7.6 s, and 0.6 s in WebAssembly, down from 10 s. A layout stops being read once its score cannot win, the layout that ranks best on the first 4 KB is tried first, and the glyph lookup no longer hashes a new string per character. It picks the same layout as before, and conversion output is unchanged; `cargo run --release --example best_layout` times it.
+- `kannadi-flow`, `kannadi-search` and `kannadi-typing` ship the MIT and Apache-2.0 license texts in their crates, as `kannadi` and `kannadi-cli` did.
 - Breaking: `normalize` now gives the profile's canonical form, so it changes text the 0.1.0 version left alone. Besides NFC, look-alike vowel letters and repeated marks, it builds ಔ from ಒ + ೌ, moves a nukta to its consonant, and settles joiners: ZWJ after a virama becomes ZWNJ, ರ + virama + ZWJ becomes ರ + ZWJ + virama, a joiner between a consonant and its virama goes, and joiners that change nothing are removed.
 
 ## 0.1.0 - 2026-11-18

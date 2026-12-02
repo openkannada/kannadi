@@ -10,7 +10,7 @@ rust-version = "1.89"
 readme = "README.md"
 keywords = ["kannada", "transliteration", "input-method", "ime", "indic"]
 categories = ["text-processing", "internationalization"]
-include = ["src/**/*.rs", "model/kn.typing", "README.md"]
+include = ["src/**/*.rs", "model/kn.typing", "README.md", "LICENSE-MIT", "LICENSE-APACHE"]
 
 [features]
 default = ["bundled"]
@@ -21,7 +21,7 @@ train = []
 
 [dependencies]
 fst = { version = "0.4.7", default-features = false }
-kannadi = { path = "../kannadi", version = "0.1.0" }
+kannadi.workspace = true
 unicode-normalization = "0.1.26"
 
 [dev-dependencies]
@@ -31,3 +31,7 @@ proptest = "1.12"
 name = "kannadi-typing-train"
 path = "src/bin/train.rs"
 required-features = ["train"]
+
+# The training binary is a tool for this repository, not a release app.
+[package.metadata.dist]
+dist = false

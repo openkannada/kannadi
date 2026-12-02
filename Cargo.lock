@@ -810,7 +810,7 @@ dependencies = [
 
 [[package]]
 name = "kannadi"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "proptest",
  "unicode-normalization",
@@ -819,7 +819,7 @@ dependencies = [
 
 [[package]]
 name = "kannadi-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -837,7 +837,7 @@ dependencies = [
 
 [[package]]
 name = "kannadi-flow"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "cfb",
@@ -846,7 +846,7 @@ dependencies = [
 
 [[package]]
 name = "kannadi-search"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "kannadi",
  "proptest",
@@ -856,7 +856,7 @@ dependencies = [
 
 [[package]]
 name = "kannadi-typing"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "fst",
  "kannadi",
@@ -866,7 +866,7 @@ dependencies = [
 
 [[package]]
 name = "kannadi-typing-wasm"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "kannadi-typing",
  "wasm-bindgen",
@@ -874,7 +874,7 @@ dependencies = [
 
 [[package]]
 name = "kannadi-wasm"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "kannadi",
  "kannadi-flow",
