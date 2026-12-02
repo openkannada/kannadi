@@ -116,18 +116,15 @@ pub fn unicode_to_nudi(text: &str) -> Encoding {
 
 fn is_well_formed(akshara: &Akshara) -> bool {
     let mut classes = akshara.text.chars().map(class);
-    match akshara.kind {
+    let marks_fit = match akshara.kind {
         AksharaKind::Other => !classes.any(Class::is_mark),
-        AksharaKind::Vowel => {
-            !classes.any(|c| matches!(c, Class::VowelSign | Class::Virama))
-                && !repeats_a_modifier(akshara.text)
-        }
+        AksharaKind::Vowel => !classes.any(|c| matches!(c, Class::VowelSign | Class::Virama)),
         AksharaKind::Consonant => {
             let composed = akshara.text.nfc().map(class);
             composed.filter(|&c| c == Class::VowelSign).count() <= 1
-                && !repeats_a_modifier(akshara.text)
         }
-    }
+    };
+    marks_fit && !repeats_a_modifier(akshara.text)
 }
 
 /// Vowel signs the layouts draw on the letter form of a consonant. The other signs
@@ -677,6 +674,12 @@ mod tests {
             assert_eq!(e.malformed.len(), 1, "{text}: {e:?}");
         }
         assert!(unicode_to_nudi("ಕಂಃ").is_clean());
+    }
+
+    #[test]
+    fn a_vowel_sign_with_a_virama_is_malformed() {
+        assert_eq!(unicode_to_nudi("ಕೆ್").malformed.len(), 1);
+        assert!(unicode_to_nudi("ಕ್ಷೆ").is_clean());
     }
 
     #[test]

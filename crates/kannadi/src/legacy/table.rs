@@ -11,7 +11,9 @@
 //! - `base`: starts a syllable whose consonant shape needs a following sign (the
 //!   head stroke for the inherent a, a vowel sign, or the virama).
 //! - `sign`: a vowel sign or part of one, added to the current syllable. An empty
-//!   value is the head stroke; the virama is a sign.
+//!   value is the head stroke; the virama is a sign. A row that keys 1 vowel sign on
+//!   2 or more sign glyphs, such as ೆ and ೃ for ೈ, also joins those parts when other
+//!   glyphs of the syllable were typed between them.
 //! - `ottu`: subscript consonants added to the current syllable's cluster. The
 //!   value is 1 consonant, or several drawn as 1 glyph, optionally followed by
 //!   the vowel sign drawn with them.

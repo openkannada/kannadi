@@ -18,10 +18,10 @@
 
 ### Fixed
 
-- Akruti: the subscripts ರ and ತೖ typed after a space or no-break space join the syllable before them, as ಯ and ಮ already did (ನಿಷ್ಕ್ರಿಯ, not ನಿಷ್ಕಿ ್ರಯ).
-- Vowel sign parts that a table joins into 1 sign, such as Akruti's ೆ with ೃ for ೈ, now join with a subscript, a space or the arkavattu typed between them (ಎಪ್ಪತ್ತೈದು, ಅರ್ಥೈಸು).
-- Kan-Eng: ಯೆ built on either circle glyph (F9 or 8C) reads as ಯೆ.
-- A repeated anusvara or visarga in 1 syllable, such as ಲಿಂಂ, is reported as a malformed syllable; it used to convert with no report, though it is not canonical text.
+- Akruti: the subscripts ರ and ತೖ typed after a space join the syllable before them, as ಯ and ಮ already did, and so do ಯ, ರ and ತೖ after a no-break space. ನಿಷ್ಕ್ರಿಯ used to read as ನಿಷ್ಕಿ ್ರಯ.
+- A table row that keys 1 vowel sign on 2 sign glyphs, such as Akruti's ೆ with ೃ for ೈ and Shree-Lipi's ಾ with ೖ, now also joins those parts when other glyphs of the syllable were typed between them, such as a subscript, a space before the sign or the arkavattu (ಎಪ್ಪತ್ತೈದು, ಅರ್ಥೈಸು). A sign drawn as part of a letter glyph, as in Akruti's ಮೆ, does not join.
+- Kan-Eng: ಯೆ built on either circle glyph (F9 or 8C) reads as ಯೆ, and the encoder writes ಯೆ as `F9 E1 E5 E1`, as the budget papers type it, where it used to write ಯ followed by ೆ.
+- A repeated anusvara or visarga typed in 1 syllable, such as ಲಿಂಂ, is reported as a malformed syllable in both directions; it used to convert with no report, though it is not canonical text. So is a vowel sign followed by a virama glyph, such as ತೆ್, which reading reported as clean.
 - On the documents behind the README results, malformed syllables go from 22 to 15 in Akruti and from 11 to 10 in Kan-Eng. The Nudi B-Akshara and Shree-Lipi write-ups now say what their remaining problems are.
 
 ### Changed

@@ -135,9 +135,9 @@ EA	sign	ೆ
 A9	sign	ೕ
 F4	sign	ೖ
 F1	sign	ೌ
-# Typists often put a space (20, or the no-break space A0) before ೃ, ೖ and the
-# subscripts ಯ, ಮ, ರ and ತೖ, which draw under the glyph before them. After a syllable,
-# the space is not text.
+# Typists often put a space (20) before ೃ, ೖ and the subscripts ಯ, ಮ, ರ and ತೖ, which
+# draw under the glyph before them, and the no-break space A0 before ಯ, ರ and ತೖ. After
+# a syllable, the space is not text.
 20 BD	sign	ೃ	read
 20 F4	sign	ೖ	read
 20 58	ottu	ಯ	read

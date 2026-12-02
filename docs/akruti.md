@@ -6,7 +6,7 @@ Status: `Layout::Akruti` converts text in AkrutiKndPadma and its Bold, Demi and 
 
 Akruti stores Kannada the way Nudi does: a consonant shape, then the head stroke or a vowel sign, then subscripts, then the arkavattu. The codes are different. The head stroke is E2, ಾ is D6, ೆ is EA, the length mark ೕ is A9, the virama is D2 and the arkavattu is CB. ಮ is ವ plus a tail (C0 E2 B0), and ಯ is a base of its own with the same tail. A few glyphs draw 2 subscripts at once, such as ್ಟ್ರ (E5), or a subscript with its vowel sign, such as ್ಕೃ (AF).
 
-Typists often put a space, or the no-break space A0, before ೃ, ೖ and the subscripts ಯ, ಮ, ರ and ತೖ, which draw under the glyph before them: ಸಂಸ್ಕ ೃತಿ, ನಿಷ್ಕಿ ್ರಯ. After a syllable, the table reads the space and the sign as part of that syllable. With no syllable before it, the space is kept and the sign is reported. They also typed ೆ followed by ೃ for ೈ (ವೆೃರ್ for ವೈರ್), which looks the same on the page; the table reads it as ೈ, also when a subscript, a space or the arkavattu was typed between the 2 (ಎಪ್ಪತ್ತೈದು, ಅರ್ಥೈಸು).
+Typists often put a space before ೃ, ೖ and the subscripts ಯ, ಮ, ರ and ತೖ, which draw under the glyph before them, and the no-break space A0 before ಯ, ರ and ತೖ: ಸಂಸ್ಕ ೃತಿ, ನಿಷ್ಕಿ ್ರಯ. After a syllable, the table reads the space and the sign as part of that syllable. With no syllable before it, the space is kept and the sign is reported. They also typed ೆ followed by ೃ for ೈ (ವೆೃರ್ for ವೈರ್), which looks the same on the page; the table reads it as ೈ, also when another glyph of the syllable, such as a subscript, a space before ೃ or the arkavattu, was typed between the 2 (ಎಪ್ಪತ್ತೈದು, ಅರ್ಥೈಸು). This does not reach a ೆ drawn as part of a letter glyph, as in ಮೆ.
 
 ## Sources
 

@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::ops::Range;
 use std::sync::OnceLock;
 
@@ -77,21 +78,18 @@ impl Conversion {
 /// assert!(converted.is_clean());
 /// ```
 pub fn to_unicode(text: &str, layout: Layout, options: &Options) -> Conversion {
-    let Table {
-        lookup: table,
-        joins,
-    } = table(layout);
+    let Table { lookup, joins } = table(layout);
     let chars: Vec<(usize, char)> = text.char_indices().collect();
     let mut writer = Writer::new(text.len() * 2, joins);
     let mut i = 0;
     while i < chars.len() {
         // A sequence that starts with a space joins the syllable before it, if any.
-        let matched = table
+        let matched = lookup
             .longest_match(chars[i..].iter().map(|&(_, c)| c))
             .filter(|_| !chars[i].1.is_whitespace() || writer.in_syllable());
         let Some((entry, len)) = matched else {
             let starts_syllable = matches!(
-                table.longest_match(chars[i + 1..].iter().map(|&(_, c)| c)),
+                lookup.longest_match(chars[i + 1..].iter().map(|&(_, c)| c)),
                 Some((Entry::Letter(_) | Entry::Base(_), _))
             ) || chars.get(i + 1).is_some_and(|&(_, c)| is_letter(c));
             writer.plain(chars[i], options, starts_syllable);
@@ -433,9 +431,11 @@ impl Syllable {
             s.push(o);
         }
         s.extend(&letter[cluster..]);
-        let mut signs = self.signs.clone();
+        let mut signs = Cow::from(&self.signs);
         for (parts, sign) in joins {
-            signs = signs.replace(parts.as_str(), sign);
+            if signs.contains(parts.as_str()) {
+                signs = Cow::from(signs.replace(parts.as_str(), sign));
+            }
         }
         s.push_str(&signs);
         if self.virama {
@@ -450,6 +450,7 @@ impl Syllable {
         let on_vowel = head.is_some_and(|c| class(c) == Class::Vowel);
         let valid = !(self.needs_sign && !self.signed)
             && vowel_signs <= 1
+            && !(self.virama && vowel_signs > 0)
             && !repeats_a_modifier(&self.mods)
             && !(on_vowel && (self.arka || self.signed || !self.ottus.is_empty()));
         out.push_str(&composed);
@@ -676,6 +677,14 @@ mod tests {
     }
 
     #[test]
+    fn a_vowel_sign_with_a_virama_is_malformed() {
+        assert_eq!(report("PÉï").malformed.len(), 1);
+        assert_eq!(akruti(&[0x79, 0xEA, 0xD2]).malformed.len(), 1);
+        assert_eq!(akruti(&[0x79, 0xEA, 0xD2, 0xBD]).malformed.len(), 1);
+        assert!(report("Pï").is_clean());
+    }
+
+    #[test]
     fn syllable_starts_skip_marks() {
         assert_eq!(nudi_syllable_starts(""), Vec::<usize>::new());
         assert_eq!(nudi_syllable_starts("ÀP"), [0, 2]);
@@ -767,7 +776,7 @@ mod tests {
         assert!(c.is_clean(), "{c:?}");
         assert_eq!(c.text, "ನೆಯೆಂದು");
         let e = super::super::from_unicode("ಯೆ", Layout::KanEng);
-        assert!(e.is_clean(), "{e:?}");
+        assert_eq!(e.text, decode_windows_1252(&[0xF9, 0xE1, 0xE5, 0xE1]));
         let back = to_unicode(&e.text, Layout::KanEng, &Options::default());
         assert_eq!(back.text, "ಯೆ");
     }
