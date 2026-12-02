@@ -8,7 +8,7 @@ use crate::lookup::Lookup;
 use crate::numerals::to_kannada_digit;
 
 use super::table::{rows, Entry};
-use super::{aspirated, is_passthrough, is_unicode_kannada, Layout};
+use super::{aspirated, is_passthrough, is_unicode_kannada, repeats_a_modifier, Layout};
 
 /// Settings for [`to_unicode`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -448,14 +448,9 @@ impl Syllable {
             .filter(|&c| class(c) == Class::VowelSign)
             .count();
         let on_vowel = head.is_some_and(|c| class(c) == Class::Vowel);
-        let repeated_mod = self
-            .mods
-            .chars()
-            .zip(self.mods.chars().skip(1))
-            .any(|(a, b)| a == b);
         let valid = !(self.needs_sign && !self.signed)
             && vowel_signs <= 1
-            && !repeated_mod
+            && !repeats_a_modifier(&self.mods)
             && !(on_vowel && (self.arka || self.signed || !self.ottus.is_empty()));
         out.push_str(&composed);
         out.push_str(&self.rejected);

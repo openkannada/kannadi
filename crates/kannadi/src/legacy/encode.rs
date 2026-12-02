@@ -9,7 +9,7 @@ use crate::chars::{class, Class, VIRAMA};
 use crate::numerals::to_ascii_digit;
 
 use super::table::{file_name, rows, Entry, Prefer};
-use super::{is_passthrough, unaspirated, windows_1252_byte, Layout};
+use super::{is_passthrough, repeats_a_modifier, unaspirated, windows_1252_byte, Layout};
 
 /// A character [`from_unicode`] could not encode.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -118,10 +118,14 @@ fn is_well_formed(akshara: &Akshara) -> bool {
     let mut classes = akshara.text.chars().map(class);
     match akshara.kind {
         AksharaKind::Other => !classes.any(Class::is_mark),
-        AksharaKind::Vowel => !classes.any(|c| matches!(c, Class::VowelSign | Class::Virama)),
+        AksharaKind::Vowel => {
+            !classes.any(|c| matches!(c, Class::VowelSign | Class::Virama))
+                && !repeats_a_modifier(akshara.text)
+        }
         AksharaKind::Consonant => {
             let composed = akshara.text.nfc().map(class);
             composed.filter(|&c| c == Class::VowelSign).count() <= 1
+                && !repeats_a_modifier(akshara.text)
         }
     }
 }
@@ -664,6 +668,15 @@ mod tests {
         let e = unicode_to_nudi("ವೝು");
         assert_eq!(e.unencodable[0].character, 'ೝ');
         assert!(e.text.contains('ೝ'));
+    }
+
+    #[test]
+    fn a_repeated_modifier_is_malformed() {
+        for text in ["ಅಃಃ", "ಕಂಂ"] {
+            let e = unicode_to_nudi(text);
+            assert_eq!(e.malformed.len(), 1, "{text}: {e:?}");
+        }
+        assert!(unicode_to_nudi("ಕಂಃ").is_clean());
     }
 
     #[test]

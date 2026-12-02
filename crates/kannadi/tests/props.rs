@@ -169,9 +169,8 @@ fn non_canonical_clean_conversion(bytes: &[u8]) -> Option<String> {
 
 #[test]
 fn found_glyph_codes_convert_to_canonical_text() {
-    for bytes in [&[0xB6, 0xAA, 0xAA][..]] {
-        assert_eq!(non_canonical_clean_conversion(bytes), None, "{bytes:02X?}");
-    }
+    let bytes = [0xB6, 0xAA, 0xAA];
+    assert_eq!(non_canonical_clean_conversion(&bytes), None);
 }
 
 proptest! {
