@@ -69,14 +69,14 @@ curl --proto '=https' --tlsv1.2 -LsSf https://github.com/openkannada/kannadi/rel
 # Windows, in PowerShell
 powershell -ExecutionPolicy Bypass -c "irm https://github.com/openkannada/kannadi/releases/latest/download/kannadi-cli-installer.ps1 | iex"
 
-# From source, with Rust 1.89 or later
-cargo install --locked --git https://github.com/openkannada/kannadi kannadi-cli
+# From crates.io, with Rust 1.89 or later
+cargo install --locked kannadi-cli
 ```
 
-Each [release](https://github.com/openkannada/kannadi/releases) has archives for macOS (Apple silicon and Intel), Linux (x86_64 and arm64, glibc and static musl) and Windows (x86_64), each with a SHA-256 checksum, the man pages and the shell completions. The library is the `kannadi` crate; until it is on crates.io, add it from Git:
+Each [release](https://github.com/openkannada/kannadi/releases) has archives for macOS (Apple silicon and Intel), Linux (x86_64 and arm64, glibc and static musl) and Windows (x86_64), each with a SHA-256 checksum, the man pages and the shell completions. The library is the [`kannadi`](https://crates.io/crates/kannadi) crate, with API docs on [docs.rs](https://docs.rs/kannadi):
 
-```toml
-kannadi = { git = "https://github.com/openkannada/kannadi" }
+```sh
+cargo add kannadi
 ```
 
 ## Library example
