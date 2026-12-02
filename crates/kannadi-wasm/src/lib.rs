@@ -399,6 +399,99 @@ pub fn decode_windows_1252(bytes: &[u8]) -> String {
     legacy::decode_windows_1252(bytes)
 }
 
+/// The text of a Word 97 to 2003 `.doc` or RTF file, from [`read_word`], as
+/// segments in reading order: 1 line per paragraph, an empty line between
+/// stories, and `\n` between lines. A segment is legacy glyph codes to convert
+/// in its layout, or text to keep as it is.
+#[wasm_bindgen]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct WordText {
+    texts: Vec<String>,
+    layouts: Vec<String>,
+    digits: Vec<u8>,
+}
+
+#[wasm_bindgen]
+impl WordText {
+    /// The text of each segment.
+    #[wasm_bindgen(getter)]
+    pub fn texts(&self) -> Vec<String> {
+        self.texts.clone()
+    }
+
+    /// The layout of each segment, such as `"nudi"`, or `""` for text to keep.
+    /// Text in a legacy font with no table is kept as it is, so it can be
+    /// converted by hand.
+    #[wasm_bindgen(getter)]
+    pub fn layouts(&self) -> Vec<String> {
+        self.layouts.clone()
+    }
+
+    /// 1 for each segment set in a font that draws Kannada digits at the ASCII
+    /// digit codes, such as Nudi 04 k, and 0 for the others.
+    #[wasm_bindgen(getter, js_name = kannadaDigits)]
+    pub fn kannada_digits(&self) -> Vec<u8> {
+        self.digits.clone()
+    }
+}
+
+impl WordText {
+    fn push(&mut self, text: &str, layout: Option<legacy::Layout>, digits: bool) {
+        let layout = layout.map_or("", |l| l.name());
+        let digits = u8::from(digits);
+        match (
+            self.texts.last_mut(),
+            self.layouts.last(),
+            self.digits.last(),
+        ) {
+            (Some(last), Some(l), Some(&d)) if l == layout && d == digits => last.push_str(text),
+            _ => {
+                self.texts.push(text.to_string());
+                self.layouts.push(layout.to_string());
+                self.digits.push(digits);
+            }
+        }
+    }
+}
+
+impl From<&kannadi_flow::Document> for WordText {
+    fn from(doc: &kannadi_flow::Document) -> Self {
+        let mut out = WordText::default();
+        for (i, line) in doc.lines(legacy::font_layout).iter().enumerate() {
+            if i > 0 {
+                out.push("\n", None, false);
+            }
+            for part in line {
+                match part {
+                    kannadi_flow::Part::Legacy {
+                        codes,
+                        layout,
+                        kannada_digits,
+                    } => out.push(codes, Some(*layout), *kannada_digits),
+                    kannadi_flow::Part::Text(text) | kannadi_flow::Part::NoTable { text, .. } => {
+                        out.push(text, None, false)
+                    }
+                }
+            }
+        }
+        out
+    }
+}
+
+/// Reads a Word 97 to 2003 `.doc` or RTF file, told apart by its first bytes,
+/// for its text and the layout of each run's font. See [`kannadi_flow::read`].
+///
+/// # Errors
+///
+/// Throws for a file that is neither, a Word 6 or 95 file, a password-protected
+/// file, or one too damaged to read.
+#[wasm_bindgen(js_name = readWord)]
+pub fn read_word(bytes: &[u8]) -> Result<WordText, JsError> {
+    kannadi_flow::read(bytes)
+        .map(|doc| WordText::from(&doc))
+        .map_err(|e| JsError::new(&format!("{e:#}")))
+}
+
 /// Converts `text` between `kannada`, `iso15919`, `iast` and `baraha`.
 /// See [`kannadi::transliterate()`].
 ///
@@ -504,6 +597,65 @@ mod tests {
         assert_eq!(c.at(8), 4);
         assert_eq!(c.at(9), 5);
         assert_eq!(c.at(3), 1, "a query before the last one starts over");
+    }
+
+    fn segments(w: &WordText) -> Vec<(String, String, u8)> {
+        w.texts()
+            .into_iter()
+            .zip(w.layouts())
+            .zip(w.kannada_digits())
+            .map(|((t, l), d)| (t, l, d))
+            .collect()
+    }
+
+    fn seg(text: &str, layout: &str, digits: u8) -> (String, String, u8) {
+        (text.into(), layout.into(), digits)
+    }
+
+    #[test]
+    fn reads_rtf_runs_as_segments_by_layout() {
+        let rtf = br"{\rtf1\ansi{\fonttbl{\f0 Nudi 01 e;}{\f1 Arial;}{\f2 Nudi 04 k;}{\f3 Shree-Kan-0851;}{\f4 AkrutiKndPadma;}}
+\f0 P\'c0\f1  Office \f2 12\par
+\f3 abc\f1  \u3221? \f4 d\'e2\par}";
+        let w = read_word(rtf).unwrap();
+        assert_eq!(
+            segments(&w),
+            [
+                seg("PÀ", "nudi", 0),
+                seg(" Office ", "", 0),
+                seg("12", "nudi", 1),
+                seg("\nabc ಕ ", "", 0),
+                seg("dâ", "akruti", 0),
+            ]
+        );
+    }
+
+    #[test]
+    fn reads_a_doc_file_with_stories_apart() {
+        use kannadi_flow::doc::build::{font, Doc, Piece};
+        let doc = Doc {
+            fonts: vec!["Times New Roman", "Nudi 01 e"],
+            pieces: vec![
+                Piece::new(true, vec![(font(1), "PÀ"), (font(0), " 1\r")]),
+                Piece::new(false, vec![(font(1), "\u{F050}\u{F0C0}\r")]),
+            ],
+            ..Doc::default()
+        };
+        let w = read_word(&doc.bytes()).unwrap();
+        assert_eq!(
+            segments(&w),
+            [
+                seg("PÀ", "nudi", 0),
+                seg(" 1\n", "", 0),
+                seg("PÀ", "nudi", 0)
+            ]
+        );
+    }
+
+    #[test]
+    fn an_empty_document_has_no_segments() {
+        let w = read_word(br"{\rtf1\ansi }").unwrap();
+        assert!(w.texts().is_empty());
     }
 
     #[test]

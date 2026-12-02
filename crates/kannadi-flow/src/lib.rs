@@ -1,6 +1,39 @@
-//! Text read from a Word or RTF file: stories of paragraphs, each a list of runs
-//! with the font they are set in. Legacy runs hold their glyph codes as the
-//! Windows-1252 characters of those codes.
+//! Reads Word 97 to 2003 `.doc` and RTF files as stories of paragraphs, each a
+//! list of runs with the font they are set in, and sorts the runs into legacy
+//! Kannada font text and other text with [`Document::lines`]. Legacy runs hold
+//! their glyph codes as the Windows-1252 characters of those codes.
+//!
+//! ```
+//! use kannadi::legacy::{font_layout, Layout};
+//! use kannadi_flow::Part;
+//!
+//! let rtf = br"{\rtf1\ansi{\fonttbl{\f0 Nudi 01 e;}{\f1 Arial;}}\f0 P\'c0\f1  12\par}";
+//! let document = kannadi_flow::read(rtf).unwrap();
+//! let lines = document.lines(font_layout);
+//! assert_eq!(
+//!     lines[0][0],
+//!     Part::Legacy { codes: "PÀ".into(), layout: Layout::Nudi, kannada_digits: false }
+//! );
+//! assert_eq!(lines[0][1], Part::Text(" 12".into()));
+//! ```
+
+pub mod doc;
+mod lines;
+pub mod rtf;
+
+pub use lines::Part;
+
+use anyhow::Result;
+
+/// Reads a `.doc` or RTF file, told apart by their first bytes: RTF starts with
+/// `{\rtf`, and anything else is read as a Word compound file.
+pub fn read(bytes: &[u8]) -> Result<Document> {
+    if bytes.starts_with(b"{\\rtf") {
+        rtf::read(bytes)
+    } else {
+        doc::read(bytes)
+    }
+}
 
 /// A font from the document's font table.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

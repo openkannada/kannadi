@@ -5,74 +5,52 @@
 use std::collections::BTreeMap;
 
 use anyhow::{bail, Result};
-use kannadi::legacy::{draws_kannada_digits, is_legacy_font, windows_1252_byte, Layout, Options};
+use kannadi::legacy::Options;
+use kannadi_flow::{Document, Part};
 
 use crate::convert::{convert, Direction, Kind, Settings};
-use crate::flow::{glyph_code, Document};
 use crate::report::{Report, Row};
-
-/// How a run's text is read.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Reading {
-    /// In a layout, with Kannada digits at the ASCII digit codes or not.
-    Legacy(Layout, bool),
-    /// A legacy font with no table: left out and reported.
-    NoTable,
-    Other,
-}
 
 pub fn write(doc: &Document, settings: &Settings, format: &str) -> Result<(Vec<u8>, Report)> {
     let Direction::ToUnicode(options) = settings.direction else {
         bail!("{format} files can only be converted to Unicode");
     };
-    let readings: Vec<Reading> = doc
-        .fonts
-        .iter()
-        .map(|f| reading(&f.name, settings))
-        .collect();
-    let writer = Writer {
-        latin_digits: with_digits(settings, options, false),
-        kannada_digits: with_digits(settings, options, true),
-    };
+    // For text in the `e` fonts, and in the `k` fonts, which draw Kannada digits.
+    let latin_digits = with_digits(settings, options, false);
+    let kannada_digits = with_digits(settings, options, true);
     let mut out = String::new();
     let mut report = Report::default();
     let mut left_out: BTreeMap<&str, usize> = BTreeMap::new();
-    let mut line = 0;
-    for (i, story) in doc.stories.iter().enumerate() {
-        if i > 0 {
-            out.push('\n');
-            line += 1;
-        }
-        for paragraph in &story.paragraphs {
-            line += 1;
-            let mut text = Line::new(format!("line {line}"));
-            for run in paragraph {
-                match run.font.and_then(|f| readings.get(f)) {
-                    Some(&Reading::Legacy(layout, digits)) => {
-                        for c in run.text.chars() {
-                            let code = glyph_code(c);
-                            if windows_1252_byte(code).is_some() {
-                                text.legacy(code, (layout, digits), &writer, &mut report);
-                            } else {
-                                text.keep(c, &writer, &mut report);
-                            }
-                        }
-                    }
-                    Some(Reading::NoTable) => {
-                        text.flush(&writer, &mut report);
-                        let name = &doc.fonts[run.font.unwrap_or_default()].name;
-                        *left_out.entry(name).or_default() += run.text.chars().count();
-                    }
-                    _ => run
-                        .text
-                        .chars()
-                        .for_each(|c| text.keep(c, &writer, &mut report)),
+    for (i, parts) in doc.lines(|f| settings.fonts.layout(f)).iter().enumerate() {
+        let location = format!("line {}", i + 1);
+        for part in parts {
+            match part {
+                Part::Legacy {
+                    codes,
+                    layout,
+                    kannada_digits: digits,
+                } => {
+                    let settings = if *digits {
+                        &kannada_digits
+                    } else {
+                        &latin_digits
+                    };
+                    let converted = convert(codes, *layout, settings);
+                    report.rows.extend(
+                        converted
+                            .issues
+                            .iter()
+                            .map(|issue| Row::new(location.clone(), issue)),
+                    );
+                    out.push_str(&converted.text);
+                }
+                Part::Text(text) => out.push_str(text),
+                Part::NoTable { font, text } => {
+                    *left_out.entry(&doc.fonts[*font].name).or_default() += text.chars().count();
                 }
             }
-            text.flush(&writer, &mut report);
-            out.push_str(&text.out);
-            out.push('\n');
         }
+        out.push('\n');
     }
     for (font, count) in left_out {
         report.rows.push(Row {
@@ -88,14 +66,6 @@ pub fn write(doc: &Document, settings: &Settings, format: &str) -> Result<(Vec<u
     Ok((out.into_bytes(), report))
 }
 
-fn reading(font: &str, settings: &Settings) -> Reading {
-    match settings.fonts.layout(font) {
-        Some(layout) => Reading::Legacy(layout, draws_kannada_digits(font)),
-        None if is_legacy_font(font) => Reading::NoTable,
-        None => Reading::Other,
-    }
-}
-
 fn with_digits(settings: &Settings, options: Options, kannada_digits: bool) -> Settings {
     Settings {
         direction: Direction::ToUnicode(Options {
@@ -106,69 +76,11 @@ fn with_digits(settings: &Settings, options: Options, kannada_digits: bool) -> S
     }
 }
 
-struct Writer {
-    /// For text in the `e` fonts, and in the `k` fonts, which draw Kannada digits.
-    latin_digits: Settings,
-    kannada_digits: Settings,
-}
-
-/// 1 output line: kept text, and legacy text gathered until its reading changes.
-struct Line {
-    location: String,
-    out: String,
-    legacy: String,
-    reading: (Layout, bool),
-}
-
-impl Line {
-    fn new(location: String) -> Self {
-        Line {
-            location,
-            out: String::new(),
-            legacy: String::new(),
-            reading: (Layout::Nudi, false),
-        }
-    }
-
-    fn legacy(&mut self, code: char, reading: (Layout, bool), w: &Writer, report: &mut Report) {
-        if reading != self.reading {
-            self.flush(w, report);
-            self.reading = reading;
-        }
-        self.legacy.push(code);
-    }
-
-    fn keep(&mut self, c: char, w: &Writer, report: &mut Report) {
-        self.flush(w, report);
-        self.out.push(c);
-    }
-
-    fn flush(&mut self, w: &Writer, report: &mut Report) {
-        if self.legacy.is_empty() {
-            return;
-        }
-        let (layout, digits) = self.reading;
-        let settings = if digits {
-            &w.kannada_digits
-        } else {
-            &w.latin_digits
-        };
-        let converted = convert(&self.legacy, layout, settings);
-        report.rows.extend(
-            converted
-                .issues
-                .iter()
-                .map(|issue| Row::new(self.location.clone(), issue)),
-        );
-        self.out.push_str(&converted.text);
-        self.legacy.clear();
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::flow::{Font, Run, Story};
+    use kannadi::legacy::Layout;
+    use kannadi_flow::{Font, Run, Story};
 
     fn doc(fonts: &[&str], paragraphs: Vec<Vec<(Option<usize>, &str)>>) -> Document {
         let mut story = Story::new("body");

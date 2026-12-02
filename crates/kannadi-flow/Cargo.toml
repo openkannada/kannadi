@@ -1,0 +1,22 @@
+[package]
+name = "kannadi-flow"
+description = "Read the text and each run's font from Word 97 to 2003 .doc and RTF files, and sort the runs into legacy Kannada font text and other text"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+rust-version = "1.89"
+readme = "README.md"
+keywords = ["kannada", "doc", "rtf", "word", "nudi"]
+categories = ["parser-implementations", "text-processing", "internationalization"]
+include = ["src/**/*.rs", "README.md"]
+
+[features]
+# Builds small .doc files for tests, in this crate and in kannadi-cli.
+test-files = []
+
+[dependencies]
+anyhow = { version = "1.0.104", default-features = false }
+cfb = "0.16.0"
+kannadi = { path = "../kannadi", version = "0.1.0" }

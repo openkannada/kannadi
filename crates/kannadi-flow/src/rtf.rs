@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use anyhow::{bail, Result};
 use kannadi::legacy::windows_1252_char;
 
-use crate::flow::{Document, Font, Story};
+use crate::{Document, Font, Story};
 
 /// Groups nested deeper than this are skipped.
 const MAX_DEPTH: usize = 512;
@@ -475,7 +475,7 @@ impl Parser {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::flow::Run;
+    use crate::Run;
 
     fn runs(doc: &Document, story: usize) -> Vec<Vec<(Option<&str>, &str)>> {
         doc.stories[story]

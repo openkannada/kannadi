@@ -3,7 +3,8 @@
 //! from its paragraph style, its character style, its own properties and its
 //! piece, in that order, each over the last.
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-files"))]
+#[doc(hidden)]
 pub mod build;
 mod bytes;
 mod fib;
@@ -15,7 +16,7 @@ use std::io::{Cursor, Read};
 
 use anyhow::{bail, Context, Result};
 
-use crate::flow::{Document, Story};
+use crate::{Document, Story};
 use fib::{Fib, HEADERS, STORIES};
 use sprm::CharProps;
 use tables::{ParagraphProps, Piece, Spans, Styles};
