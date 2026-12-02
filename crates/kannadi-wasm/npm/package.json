@@ -1,6 +1,6 @@
 {
   "name": "kannadi",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Convert Kannada text typed in legacy Nudi, Baraha, Akruti, Shree-Lipi, Nudi B-Akshara and Kan-Eng fonts to Unicode and back, in Node and the browser (WebAssembly)",
   "license": "MIT OR Apache-2.0",
   "author": "The Open Kannada Authors",

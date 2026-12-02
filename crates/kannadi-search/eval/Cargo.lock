@@ -623,14 +623,14 @@ dependencies = [
 
 [[package]]
 name = "kannadi"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "unicode-normalization",
 ]
 
 [[package]]
 name = "kannadi-search"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "kannadi",
  "unicode-segmentation",

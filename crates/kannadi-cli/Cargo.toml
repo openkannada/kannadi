@@ -24,14 +24,14 @@ clap = { version = "4.6.8", features = ["derive"] }
 clap_complete = "4.6.12"
 clap_mangen = "0.3.4"
 quick-xml = "0.42.0"
-kannadi = { path = "../kannadi", version = "0.1.0" }
-kannadi-typing = { path = "../kannadi-typing", version = "0.1.0" }
+kannadi.workspace = true
+kannadi-typing = { workspace = true, features = ["bundled"] }
 lopdf = { version = "0.47.0", default-features = false }
 zip = { version = "9.6.0", default-features = false, features = ["deflate"] }
-kannadi-flow = { path = "../kannadi-flow", version = "0.1.0" }
+kannadi-flow.workspace = true
 
 [dev-dependencies]
-kannadi-flow = { path = "../kannadi-flow", features = ["test-files"] }
+kannadi-flow = { workspace = true, features = ["test-files"] }
 proptest = "1.12"
 tempfile = "3.27.0"
 
