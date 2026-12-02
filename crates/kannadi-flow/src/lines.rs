@@ -56,9 +56,8 @@ impl Document {
             for paragraph in &story.paragraphs {
                 let mut line = Line::default();
                 for run in paragraph {
-                    let reading = run.font.and_then(|f| Some((f, *readings.get(f)?)));
-                    match reading.map_or(Reading::Text, |(_, r)| r) {
-                        Reading::Legacy(layout, digits) => {
+                    match run.font.and_then(|f| Some((f, *readings.get(f)?))) {
+                        Some((_, Reading::Legacy(layout, digits))) => {
                             for c in run.text.chars() {
                                 let code = glyph_code(c);
                                 if windows_1252_byte(code).is_some() {
@@ -68,13 +67,11 @@ impl Document {
                                 }
                             }
                         }
-                        Reading::NoTable => {
-                            line.parts.extend(reading.map(|(font, _)| Part::NoTable {
-                                font,
-                                text: run.text.clone(),
-                            }))
-                        }
-                        Reading::Text => run.text.chars().for_each(|c| line.text(c)),
+                        Some((font, Reading::NoTable)) => line.parts.push(Part::NoTable {
+                            font,
+                            text: run.text.clone(),
+                        }),
+                        _ => run.text.chars().for_each(|c| line.text(c)),
                     }
                 }
                 lines.push(line.parts);
