@@ -12,7 +12,7 @@ license = "MIT OR Apache-2.0"
 repository = "https://github.com/openkannada/kannadi"
 authors = ["The Open Kannada Authors"]
 
-# The workspace crates, at the workspace version, so a release changes 1 line.
+# The workspace crates, at the workspace version, so a release changes this file only.
 [workspace.dependencies]
 kannadi = { path = "crates/kannadi", version = "0.2.0" }
 kannadi-flow = { path = "crates/kannadi-flow", version = "0.2.0" }

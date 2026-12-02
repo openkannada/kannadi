@@ -2,7 +2,7 @@
 
 ## 0.2.0 - 2026-12-03
 
-The crates.io 0.1.0 versions of `kannadi`, `kannadi-typing`, `kannadi-search` and `kannadi-cli`, published on 2026-12-01, were built from `aa965be`, a later commit than the 0.1.0 release, so they already had the normalization profile, `kannadi normalize`, `.doc` and `.rtf` reading in `kannadi to-unicode`, `kannadi-typing`, `kannadi type`, `kannadi-search`, the shorter README and the breaking change to `normalize` listed below. 0.2.0 adds the rest: `kannadi-flow`, `readWord` in WebAssembly, the converter fixes and the faster `best_layout`. The GitHub release, the install scripts and the Homebrew formula go from the 2026-11-18 0.1.0 to 0.2.0 with all of it.
+The crates.io 0.1.0 versions of `kannadi`, `kannadi-typing`, `kannadi-search` and `kannadi-cli`, published on 2026-12-01, were built from `aa965be`, a later commit than the 2026-11-18 release. They already had most of the changes below: the normalization profile and `kannadi normalize`, `.doc` and `.rtf` reading in `kannadi to-unicode`, `kannadi-typing` and `kannadi type`, `kannadi-search`, the shorter README and the breaking change to `normalize`. 0.2.0 adds the rest: `kannadi-flow`, `readWord` in WebAssembly, the converter fixes and the faster `best_layout`. The GitHub release, the install scripts and the Homebrew formula go from the 2026-11-18 0.1.0 to 0.2.0 with all of it.
 
 ### Added
 
@@ -33,7 +33,7 @@ The crates.io 0.1.0 versions of `kannadi`, `kannadi-typing`, `kannadi-search` an
 - The README is shorter: results, the parts of the workspace, supported fonts and install. The library guide moved to `docs/library.md`, the command-line guide to `docs/cli.md` and the editor page guide to `docs/editor.md`. The library guide's examples run as doctests.
 - `legacy::best_layout` (`bestLayout` in WebAssembly) is about 25 times faster natively and 18 times faster in WebAssembly: 10 MB of Nudi text takes 0.3 s natively, down from 7.6 s, and 0.6 s in WebAssembly, down from 10 s. A layout stops being read once its score cannot win, the layout that ranks best on the first 4 KB is tried first, and the glyph lookup no longer hashes a new string per character. It picks the same layout as before, and conversion output is unchanged; `cargo run --release --example best_layout` times it.
 - `kannadi-flow`, `kannadi-search` and `kannadi-typing` ship the MIT and Apache-2.0 license texts in their crates, as `kannadi` and `kannadi-cli` did.
-- Breaking: `normalize` now gives the profile's canonical form, so it changes text the 0.1.0 version left alone. Besides NFC, look-alike vowel letters and repeated marks, it builds ಔ from ಒ + ೌ, moves a nukta to its consonant, and settles joiners: ZWJ after a virama becomes ZWNJ, ರ + virama + ZWJ becomes ರ + ZWJ + virama, a joiner between a consonant and its virama goes, and joiners that change nothing are removed.
+- Breaking: `normalize` now gives the profile's canonical form, so it changes text the 2026-11-18 release left alone. Besides NFC, look-alike vowel letters and repeated marks, it builds ಔ from ಒ + ೌ, moves a nukta to its consonant, and settles joiners: ZWJ after a virama becomes ZWNJ, ರ + virama + ZWJ becomes ರ + ZWJ + virama, a joiner between a consonant and its virama goes, and joiners that change nothing are removed.
 
 ## 0.1.0 - 2026-11-18
 

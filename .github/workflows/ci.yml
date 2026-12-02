@@ -90,6 +90,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@1.89
       - run: cargo +1.89 check -p kannadi-cli --locked
       - run: cargo +1.89 check -p kannadi-flow --locked
+      - run: cargo +1.89 check -p kannadi-typing --locked
+      - uses: dtolnay/rust-toolchain@1.88
+      - run: cargo +1.88 check -p kannadi-search --locked
 
   wasm-and-page:
     runs-on: ubuntu-latest
