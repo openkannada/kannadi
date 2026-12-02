@@ -190,6 +190,21 @@ mod tests {
     }
 
     #[test]
+    fn e_and_k_fonts_of_1_layout_stay_apart() {
+        let d = doc(vec![story(
+            "body",
+            vec![vec![(Some(1), "12"), (Some(5), "12")]],
+        )]);
+        assert_eq!(
+            d.lines(font_layout),
+            [vec![
+                legacy("12", Layout::Nudi, false),
+                legacy("12", Layout::Nudi, true),
+            ]]
+        );
+    }
+
+    #[test]
     fn unicode_in_a_legacy_run_is_kept_and_symbol_codes_are_read() {
         let d = doc(vec![story(
             "body",
