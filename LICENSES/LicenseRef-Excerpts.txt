@@ -10,5 +10,5 @@ sources for research and testing is meant as fair dealing under the Indian Copyr
 Act, 1957. Screenshots marked with this identifier show such an excerpt; the
 NOTICE file names the source.
 
-To ask for an excerpt to be removed, write to support@luminik.io or open an issue in
+To ask for an excerpt to be removed, write to hello@openkannada.org or open an issue in
 the repository.
