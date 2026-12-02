@@ -157,10 +157,15 @@ pub fn nudi_to_unicode(text: &str, options: &Options) -> Conversion {
 /// assert_eq!(best_layout("dâ}â"), Layout::Akruti);
 /// ```
 pub fn best_layout(text: &str) -> Layout {
-    // Every count in a score only grows as the text is read, so a layout whose score
-    // so far already loses to a finished layout's is dropped.
+    best_in_order(text, trial_order(text))
+}
+
+/// The layout with the lowest score, then the first in [`Layout::ALL`], trying
+/// layouts in `order`. Every count in a score only grows as the text is read, so a
+/// layout whose score so far already loses to a finished layout's is dropped.
+fn best_in_order(text: &str, order: [Layout; 5]) -> Layout {
     let mut best: Option<(Score, Layout)> = None;
-    for layout in trial_order(text) {
+    for layout in order {
         let bound = best.map(|(score, l)| (score, l.index()));
         let Some(score) = score(text, layout, bound) else {
             continue;
@@ -818,6 +823,9 @@ mod tests {
         assert_eq!(score(&text, Layout::Nudi, after_akruti), Some(tie));
         let after_nudi = Some((tie, Layout::Nudi.index()));
         assert_eq!(score(&text, Layout::Akruti, after_nudi), None);
+        let mut backwards = Layout::ALL;
+        backwards.reverse();
+        assert_eq!(best_in_order(&text, backwards), Layout::Nudi);
     }
 
     #[test]
