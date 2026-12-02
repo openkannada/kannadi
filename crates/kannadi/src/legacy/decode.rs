@@ -85,7 +85,7 @@ pub fn to_unicode(text: &str, layout: Layout, options: &Options) -> Conversion {
 }
 
 /// How many steps [`decode`] takes between calls to its `go_on`.
-const CHECK_EVERY: u32 = 256;
+const CHECK_EVERY: usize = 256;
 
 /// Feeds `text` to `writer`. Every [`CHECK_EVERY`] steps it asks `go_on`, and stops
 /// with false if the answer is false.
@@ -98,11 +98,11 @@ fn decode(
 ) -> bool {
     let lookup = &table.lookup;
     let mut pos = 0;
-    let mut steps = 0u32;
+    let mut steps = 0usize;
     // The match at `pos`, when the step before looked it up already.
     let mut ahead = None;
     while let Some(c) = text[pos..].chars().next() {
-        steps = steps.wrapping_add(1);
+        steps += 1;
         if steps % CHECK_EVERY == 0 && !go_on(writer) {
             return false;
         }
@@ -226,6 +226,7 @@ struct Tally {
 
 impl Tally {
     fn score(&mut self, writer: &Writer) -> Score {
+        debug_assert!(self.counted <= writer.out.len());
         for c in writer.out[self.counted..].chars() {
             self.latin += usize::from(c.is_ascii_alphabetic());
             self.viramas += usize::from(c == VIRAMA);

@@ -1,14 +1,13 @@
 //! Longest-prefix lookup over string keys, shared by the transliteration schemes and
 //! the legacy glyph table.
 
-use std::collections::HashMap;
-
-/// Keys are kept in a trie for [`Lookup::longest_match`], which runs once per input
-/// character, and in a map for exact lookups.
+/// Keys are kept in a trie, so [`Lookup::longest_match`], which runs once per input
+/// character, reads each character once.
 pub(crate) struct Lookup<T> {
-    entries: HashMap<String, usize>,
+    keys: Vec<String>,
     values: Vec<T>,
-    /// The root is node 0 and never holds a value, so the empty key never matches.
+    /// Node 0 is the root, which holds the empty key's value; `longest_match`
+    /// never reports it.
     nodes: Vec<Node>,
     /// The root's child for each character below U+0100, or 0; most keys start there.
     latin1: Box<[u32; 256]>,
@@ -24,7 +23,7 @@ struct Node {
 impl<T> Lookup<T> {
     pub(crate) fn new() -> Self {
         Lookup {
-            entries: HashMap::new(),
+            keys: Vec::new(),
             values: Vec::new(),
             nodes: vec![Node::default()],
             latin1: Box::new([0; 256]),
@@ -33,42 +32,30 @@ impl<T> Lookup<T> {
 
     pub(crate) fn insert(&mut self, key: impl Into<String>, value: T) {
         let key = key.into();
-        if let Some(&i) = self.entries.get(&key) {
-            self.values[i] = value;
-            return;
-        }
-        let index = self.values.len();
-        self.values.push(value);
         let mut node = 0;
         for c in key.chars() {
-            node = match self.nodes[node]
-                .children
-                .binary_search_by_key(&c, |&(k, _)| k)
-            {
-                Ok(at) => self.nodes[node].children[at].1 as usize,
-                Err(at) => {
-                    let child = self.nodes.len();
-                    self.nodes.push(Node::default());
-                    self.nodes[node].children.insert(at, (c, child as u32));
-                    if node == 0 && (c as u32) < 256 {
-                        self.latin1[c as usize] = child as u32;
-                    }
-                    child
-                }
+            node = match self.child(node, c) {
+                Some(child) => child,
+                None => self.add_child(node, c),
             };
         }
-        if node != 0 {
-            self.nodes[node].value = Some(index as u32);
+        match self.nodes[node].value {
+            Some(i) => self.values[i as usize] = value,
+            None => {
+                self.nodes[node].value = Some(self.values.len() as u32);
+                self.keys.push(key);
+                self.values.push(value);
+            }
         }
-        self.entries.insert(key, index);
     }
 
     pub(crate) fn get(&self, key: &str) -> Option<&T> {
-        self.entries.get(key).map(|&i| &self.values[i])
+        let node = key.chars().try_fold(0, |node, c| self.child(node, c))?;
+        self.nodes[node].value.map(|i| &self.values[i as usize])
     }
 
     pub(crate) fn keys(&self) -> impl Iterator<Item = &str> {
-        self.entries.keys().map(String::as_str)
+        self.keys.iter().map(String::as_str)
     }
 
     /// The value of the longest key that starts `input`, and that key's length in chars.
@@ -76,26 +63,43 @@ impl<T> Lookup<T> {
         &self,
         input: impl IntoIterator<Item = char>,
     ) -> Option<(&T, usize)> {
-        let mut node = &self.nodes[0];
+        let mut node = 0;
         let mut best = None;
         for (n, c) in input.into_iter().enumerate() {
-            let child = if n == 0 && (c as u32) < 256 {
-                self.latin1[c as usize]
-            } else {
-                match node.children.binary_search_by_key(&c, |&(k, _)| k) {
-                    Ok(at) => node.children[at].1,
-                    Err(_) => 0,
-                }
-            };
-            if child == 0 {
+            let Some(child) = self.child(node, c) else {
                 break;
-            }
-            node = &self.nodes[child as usize];
-            if let Some(i) = node.value {
+            };
+            node = child;
+            if let Some(i) = self.nodes[node].value {
                 best = Some((&self.values[i as usize], n + 1));
             }
         }
         best
+    }
+
+    fn child(&self, node: usize, c: char) -> Option<usize> {
+        let child = if node == 0 && (c as u32) < 256 {
+            self.latin1[c as usize]
+        } else {
+            let children = &self.nodes[node].children;
+            match children.binary_search_by_key(&c, |&(k, _)| k) {
+                Ok(at) => children[at].1,
+                Err(_) => 0,
+            }
+        };
+        (child != 0).then_some(child as usize)
+    }
+
+    fn add_child(&mut self, node: usize, c: char) -> usize {
+        let child = self.nodes.len();
+        self.nodes.push(Node::default());
+        let children = &mut self.nodes[node].children;
+        let at = children.partition_point(|&(k, _)| k < c);
+        children.insert(at, (c, child as u32));
+        if node == 0 && (c as u32) < 256 {
+            self.latin1[c as usize] = child as u32;
+        }
+        child
     }
 }
 

@@ -6,7 +6,7 @@
 
 use std::time::Instant;
 
-use kannadi::legacy::{best_layout, decode_windows_1252, Layout};
+use kannadi::legacy::{best_layout, decode_windows_1252};
 
 fn first_line(table: &str, column: usize) -> String {
     let row = table
@@ -54,7 +54,7 @@ fn main() {
         for mb in [1, 10] {
             let text = repeat_to(line, mb << 20);
             let chars = text.chars().count();
-            let (layout, elapsed): (Layout, _) = (0..3)
+            let (layout, elapsed) = (0..3)
                 .map(|_| {
                     let start = Instant::now();
                     (best_layout(&text), start.elapsed())

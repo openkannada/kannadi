@@ -10,7 +10,7 @@ authors.workspace = true
 readme = "../../README.md"
 documentation = "https://docs.rs/kannadi"
 keywords = ["kannada", "nudi", "unicode", "transliteration", "indic"]
-exclude = ["tests/", "examples/corpus.rs"]
+exclude = ["tests/", "examples/corpus.rs", "examples/best_layout.rs"]
 categories = ["text-processing", "internationalization"]
 
 [dependencies]
