@@ -51,7 +51,7 @@ The pages are works of the Government of Karnataka. They carry no license statem
 
 Source credit: Government of Karnataka, Rural Development and Panchayat Raj department and Finance department, through the Internet Archive.
 
-To ask for an excerpt to be removed, write to support@luminik.io or open an issue.
+To ask for an excerpt to be removed, write to hello@openkannada.org or open an issue.
 
 ## Known gaps
 

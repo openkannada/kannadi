@@ -1,6 +1,6 @@
 # Security
 
-Please report security problems privately, by email to prasad@luminik.io. Say what is affected, how to reproduce it, and which version or commit you used.
+Please report security problems privately, by email to hello@openkannada.org. Say what is affected, how to reproduce it, and which version or commit you used.
 
 Once a fix is released, the report can be made public, with credit if you want it.
 

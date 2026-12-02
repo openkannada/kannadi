@@ -125,4 +125,4 @@ Not covered by these licenses:
 
 The Shree-Lipi test lines were written for kannadi; no newspaper text is included. The names Open Kannada and kannadi, and the logo, are covered by [TRADEMARKS.md](https://github.com/openkannada/kannadi/blob/main/TRADEMARKS.md). If kannadi helps your project, a mention or a link to [openkannada.org](https://openkannada.org) is appreciated.
 
-Part of [Open Kannada](https://github.com/openkannada), free and open-source tools that make Kannada work properly on computers.
+Part of [Open Kannada](https://github.com/openkannada), free and open-source tools that make Kannada work properly on computers. Open Kannada is supported by [DataRavel Inc. (dba Luminik)](https://www.luminik.io).

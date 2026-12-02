@@ -17,7 +17,7 @@ Source credit: Government of Karnataka. The pages and PDFs were fetched from the
 
 They carry no license statement, and the licenses of this repository do not cover them. They are kept as short excerpts for research on and testing of converters, as fair dealing under the Indian Copyright Act, 1957. No document is stored in full.
 
-To ask for an excerpt to be removed, write to support@luminik.io or open an issue.
+To ask for an excerpt to be removed, write to hello@openkannada.org or open an issue.
 
 ## Writing new lines
 

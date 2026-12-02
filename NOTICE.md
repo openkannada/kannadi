@@ -32,4 +32,4 @@ The Shree-Lipi test lines in `crates/kannadi/tests/fixtures/shree-lipi.tsv` were
 
 ## Removal requests
 
-To ask for an excerpt to be removed, write to support@luminik.io or open an issue.
+To ask for an excerpt to be removed, write to hello@openkannada.org or open an issue.
