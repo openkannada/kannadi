@@ -142,7 +142,7 @@ E8	sign	ೌ
 EF	sign	್
 F9	sign	ೖ	read
 # Typists put the wide blank 24 before a subscript or ೖ to move it right, and write
-# ಾ with ೖ for ೈ in names such as ಶಾಂಘೈ.
+# ಾ with ೖ for ೈ in names such as ಶಾಂಘೈ, which join with a subscript typed between them.
 24 C2	ottu	ಯ	read
 24 BE	ottu	ಮ	read
 24 D5	ottu	ಸ	read

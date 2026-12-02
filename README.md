@@ -25,15 +25,15 @@ Or paste text into the editor at [openkannada.org/editor](https://openkannada.or
 | Check | Result |
 |---|---|
 | Unicode to Nudi, as typed | 9,029 of 9,047 words from 2002 government pages encode to the exact bytes that were typed |
-| Akruti to Unicode | 6 unknown glyphs and 22 malformed syllables in 908,075 glyphs from 35 Acts, Ordinances and budget papers ([method](https://github.com/openkannada/kannadi/blob/main/docs/akruti.md)) |
-| Nudi B-Akshara to Unicode | 65 unknown glyphs and 113 malformed syllables in 639,208 glyphs from 22 budget and Assembly papers, many where the PDF lost ಂ ([method](https://github.com/openkannada/kannadi/blob/main/docs/nudi-b.md)) |
-| Kan-Eng to Unicode | 1 unknown glyph and 11 malformed syllables in 21,455 glyphs from 45 budget papers ([method](https://github.com/openkannada/kannadi/blob/main/docs/kan-eng.md)) |
+| Akruti to Unicode | 6 unknown glyphs and 15 malformed syllables in 908,075 glyphs from 35 Acts, Ordinances and budget papers ([method](https://github.com/openkannada/kannadi/blob/main/docs/akruti.md)) |
+| Nudi B-Akshara to Unicode | 65 unknown glyphs and 113 malformed syllables in 639,208 glyphs from 22 budget and Assembly papers, counted on text read without Acrobat's second copy of the font, which the `kannadi` tool reads ([method](https://github.com/openkannada/kannadi/blob/main/docs/nudi-b.md)) |
+| Kan-Eng to Unicode | 1 unknown glyph and 10 malformed syllables in 21,455 glyphs from 45 budget papers ([method](https://github.com/openkannada/kannadi/blob/main/docs/kan-eng.md)) |
 | Shree-Lipi to Unicode | 0 unknown glyphs and 20 malformed syllables in 233,346 glyphs from 173 Udayavani pages ([method](https://github.com/openkannada/kannadi/blob/main/docs/shree-lipi.md#the-shree-lipi-table)) |
 | Searching Kannada text | 98.5% recall and 98.6% precision for nouns in held-out Kannada Wikipedia sentences, against 47.8% and 99.1% for charabia 0.10.0; 95.9% and 97.4% on text from legacy-font government PDFs, where other analyzers find nothing ([details](https://github.com/openkannada/kannadi/tree/main/crates/kannadi-search#results)) |
 | Typing Kannada in English letters | 89.19% top-1 and 96.77% top-5 on the Dakshina Kannada test set, against 77.18% top-1 published for IndicXlit; 1.31 ms per keystroke at the median as WebAssembly ([details](https://github.com/openkannada/kannadi/tree/main/crates/kannadi-typing#results)) |
 | Transliteration round trip | Exact on 50,000 random strings per CI run; ISO 15919 matches vidyut-lipi on 5,000 random words apart from 1 documented difference |
 
-Each unknown glyph and malformed syllable is kept in the text and listed in the conversion report; each was read against the page, and most are errors in the source. The 1.8 million glyphs are the Akruti, Nudi B-Akshara, Kan-Eng and Shree-Lipi rows above. [corpus/](https://github.com/openkannada/kannadi/tree/main/corpus/) holds 207 lines from 31 government pages of 2002 as a regression set.
+Each unknown glyph and malformed syllable is kept in the text and listed in the conversion report. Each was read against the page: they are typing errors in the source, syllables the PDF split across lines, and spellings such as ಆ್ಯ that Unicode has no valid syllable for. The 1.8 million glyphs are the Akruti, Nudi B-Akshara, Kan-Eng and Shree-Lipi rows above. [corpus/](https://github.com/openkannada/kannadi/tree/main/corpus/) holds 207 lines from 31 government pages of 2002 as a regression set.
 
 ## What's inside
 

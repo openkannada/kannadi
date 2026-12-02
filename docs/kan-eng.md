@@ -32,10 +32,10 @@ Acrobat cannot put a glyph at a code Windows-1252 leaves undefined (81, 8D, 8F, 
 
 | Measure | Result |
 |---|---|
-| Distinct Kannada lines from the 45 papers, in drawing order | 833 lines, 21,455 glyphs: 1 unknown glyph, 11 malformed syllables |
+| Distinct Kannada lines from the 45 papers, in drawing order | 833 lines, 21,455 glyphs: 1 unknown glyph, 10 malformed syllables |
 | Fixture lines read against the embedded glyphs | 118 lines from 36 documents, all equal |
-| Fixture words that encode back to the bytes typed | 340 of 373 (91.2%) |
-| All words that encode back to the bytes typed | 1,895 of 2,295 (82.6%); the rest use the other code of a glyph at 2 codes, or put a subscript before the head stroke |
+| Fixture words that encode back to the bytes typed | 363 of 396 (91.7%) |
+| All words that encode back to the bytes typed | 1,896 of 2,296 (82.6%); the rest use the other code of a glyph at 2 codes, or put a subscript before the head stroke |
 | Whole fixture lines that `best_layout` gives another layout | 0 of 118 |
 | The 45 papers through `kannadi to-unicode`, all their fonts | 416,411 Kannada characters, 810 unknown glyphs, 3,185 malformed syllables; before this layout, 382,212, 2,199 and 8,491 |
 

@@ -105,10 +105,10 @@ C0 D9 D6	letter	ಮೊ
 81 A6 D9 D4	letter	ಯೆ
 81 A6 D9 D6	letter	ಯೊ
 81 A6 D0 A6	base	ಯ
-# Many PDFs, made with Acrobat Distiller or an Oracle PDF driver, have no glyph for code
-# 81, which Windows-1252 leaves undefined, and write a space for it, so ಯ shows without
-# its circle after a gap, inside a word as at its start. After a syllable the space
-# is read as the lost circle; elsewhere the rest of the glyph still reads as ಯ.
+# Acrobat moves the glyph at 81, which Windows-1252 leaves undefined, into a CID copy of
+# the font. Text read without that copy has a space for it, so ಯ comes without its
+# circle after a gap, inside a word as at its start. After a syllable the space is read
+# as the lost circle; elsewhere the rest of the glyph still reads as ಯ.
 20 A6 D0 D4	letter	ಯ	read
 20 A6 D9 D4	letter	ಯೆ	read
 20 A6 D9 D6	letter	ಯೊ	read

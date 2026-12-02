@@ -224,6 +224,15 @@ fn is_unicode_kannada(c: char) -> bool {
     crate::chars::is_kannada(c) || matches!(c, '\u{0964}' | '\u{0965}' | '\u{200C}' | '\u{200D}')
 }
 
+/// True if a modifier, such as the anusvara, follows itself: a typing slip by rule C4
+/// of the normalization profile, so the syllable is not well formed.
+fn repeats_a_modifier(text: &str) -> bool {
+    let next = text.chars().skip(1);
+    text.chars()
+        .zip(next)
+        .any(|(a, b)| a == b && crate::chars::class(a) == crate::chars::Class::Modifier)
+}
+
 /// Characters a legacy-font run carries as themselves: spaces and punctuation.
 fn is_passthrough(c: char) -> bool {
     c.is_whitespace()

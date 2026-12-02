@@ -157,6 +157,22 @@ fn cases() -> u32 {
         .unwrap_or(2000)
 }
 
+/// A layout whose clean conversion of these codes is not in canonical form.
+fn non_canonical_clean_conversion(bytes: &[u8]) -> Option<String> {
+    let legacy = kannadi::legacy::decode_windows_1252(bytes);
+    Layout::ALL.into_iter().find_map(|layout| {
+        let converted = to_unicode(&legacy, layout, &Options::default());
+        (converted.is_clean() && !is_normalized(&converted.text, Form::Canonical))
+            .then(|| format!("{layout}: {:?}", converted.text))
+    })
+}
+
+#[test]
+fn found_glyph_codes_convert_to_canonical_text() {
+    let bytes = [0xB6, 0xAA, 0xAA];
+    assert_eq!(non_canonical_clean_conversion(&bytes), None);
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(cases()))]
 
@@ -265,13 +281,8 @@ proptest! {
     /// Clean conversions are canonical; malformed ones are reported as they are.
     #[test]
     fn glyph_codes_convert_to_canonical_text(bytes in prop::collection::vec(any::<u8>(), 0..60)) {
-        let legacy = kannadi::legacy::decode_windows_1252(&bytes);
-        for layout in Layout::ALL {
-            let converted = to_unicode(&legacy, layout, &Options::default());
-            if converted.is_clean() {
-                let text = converted.text;
-                prop_assert!(is_normalized(&text, Form::Canonical), "{}: {:?}", layout, text);
-            }
+        if let Some(failure) = non_canonical_clean_conversion(&bytes) {
+            prop_assert!(false, "{}", failure);
         }
     }
 

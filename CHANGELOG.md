@@ -16,6 +16,14 @@
 - `kannadi-py`, Python bindings built with PyO3 and maturin, and an npm package of the WebAssembly bindings (`crates/kannadi-wasm/npm`), with CI jobs that build and test both. Neither is published yet.
 - `kannadi-search`, a new crate: search tokens for Kannada text. Legacy font lines are converted, words split at Unicode word boundaries without breaking an akshara, spelling variants fold to 1 key (the profile's search form, a nasal with virama for ಂ, digits, case), and noun endings are removed with kannada-morph's paradigms, guarded by Wikipedia word counts. A Tantivy `TextAnalyzer` behind the `tantivy` feature, and a Postgres `unaccent` rules file with an example setup. On 1,000 noun queries over held-out Kannada Wikipedia sentences: 98.5% recall and 98.6% precision, against 47.8% and 99.1% for charabia 0.10.0 and 46.8% and 100% for ICU; on Karnataka government PDF text in legacy fonts, 95.9% and 97.4%, where the others find nothing.
 
+### Fixed
+
+- Akruti: the subscripts ರ and ತೖ typed after a space join the syllable before them, as ಯ and ಮ already did, and so do ಯ, ರ and ತೖ after a no-break space. ನಿಷ್ಕ್ರಿಯ used to read as ನಿಷ್ಕಿ ್ರಯ.
+- A table row that keys 1 vowel sign on 2 sign glyphs, such as Akruti's ೆ with ೃ for ೈ and Shree-Lipi's ಾ with ೖ, now also joins those parts when other glyphs of the syllable were typed between them, such as a subscript, a space before the sign or the arkavattu (ಎಪ್ಪತ್ತೈದು, ಅರ್ಥೈಸು). A sign drawn as part of a letter glyph, as in Akruti's ಮೆ, does not join.
+- Kan-Eng: ಯೆ built on either circle glyph (F9 or 8C) reads as ಯೆ, and the encoder writes ಯೆ as `F9 E1 E5 E1`, as the budget papers type it, where it used to write ಯ followed by ೆ.
+- A repeated anusvara or visarga typed in 1 syllable, such as ಲಿಂಂ, is reported as a malformed syllable in both directions; it used to convert with no report, though it is not canonical text. So is a vowel sign followed by a virama glyph, such as ತೆ್, which reading reported as clean.
+- On the documents behind the README results, malformed syllables go from 22 to 15 in Akruti and from 11 to 10 in Kan-Eng. The Nudi B-Akshara and Shree-Lipi write-ups now say what their remaining problems are.
+
 ### Changed
 
 - The README is shorter: results, the parts of the workspace, supported fonts and install. The library guide moved to `docs/library.md`, the command-line guide to `docs/cli.md` and the editor page guide to `docs/editor.md`. The library guide's examples run as doctests.

@@ -96,8 +96,10 @@ D8	letter	ಳಿ
 # ಮ and ಯ
 C9 DC E1	letter	ಮ
 F9 E1 DC E1	letter	ಯ
+F9 E1 E5 E1	letter	ಯೆ
 F9 E1 E5 E3	letter	ಯೊ
 8C E1 DC E1	letter	ಯ
+8C E1 E5 E1	letter	ಯೆ
 8C E1 E5 E3	letter	ಯೊ
 B4 FE FB	letter	ಥಿ
 BC EF FD	base	ಘ

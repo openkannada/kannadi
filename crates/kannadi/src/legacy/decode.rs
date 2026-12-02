@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::ops::Range;
 use std::sync::OnceLock;
 
@@ -8,7 +9,7 @@ use crate::lookup::Lookup;
 use crate::numerals::to_kannada_digit;
 
 use super::table::{rows, Entry};
-use super::{aspirated, is_passthrough, is_unicode_kannada, Layout};
+use super::{aspirated, is_passthrough, is_unicode_kannada, repeats_a_modifier, Layout};
 
 /// Settings for [`to_unicode`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -77,18 +78,18 @@ impl Conversion {
 /// assert!(converted.is_clean());
 /// ```
 pub fn to_unicode(text: &str, layout: Layout, options: &Options) -> Conversion {
-    let table = table(layout);
+    let Table { lookup, joins } = table(layout);
     let chars: Vec<(usize, char)> = text.char_indices().collect();
-    let mut writer = Writer::with_capacity(text.len() * 2);
+    let mut writer = Writer::new(text.len() * 2, joins);
     let mut i = 0;
     while i < chars.len() {
         // A sequence that starts with a space joins the syllable before it, if any.
-        let matched = table
+        let matched = lookup
             .longest_match(chars[i..].iter().map(|&(_, c)| c))
             .filter(|_| !chars[i].1.is_whitespace() || writer.in_syllable());
         let Some((entry, len)) = matched else {
             let starts_syllable = matches!(
-                table.longest_match(chars[i + 1..].iter().map(|&(_, c)| c)),
+                lookup.longest_match(chars[i + 1..].iter().map(|&(_, c)| c)),
                 Some((Entry::Letter(_) | Entry::Base(_), _))
             ) || chars.get(i + 1).is_some_and(|&(_, c)| is_letter(c));
             writer.plain(chars[i], options, starts_syllable);
@@ -154,7 +155,7 @@ pub fn best_layout(text: &str) -> Layout {
 /// assert_eq!(syllable_starts("PÀ£ÀßqÀ", Layout::Nudi), [0, 3, 9]);
 /// ```
 pub fn syllable_starts(text: &str, layout: Layout) -> Vec<usize> {
-    let table = table(layout);
+    let table = &table(layout).lookup;
     let chars: Vec<(usize, char)> = text.char_indices().collect();
     let mut starts = Vec::new();
     let mut i = 0;
@@ -181,28 +182,53 @@ pub fn nudi_syllable_starts(text: &str) -> Vec<usize> {
 
 /// True if `layout` has an entry for `c` on its own.
 pub(super) fn is_glyph_code(layout: Layout, c: char) -> bool {
-    table(layout).longest_match(std::iter::once(c)).is_some()
+    table(layout)
+        .lookup
+        .longest_match(std::iter::once(c))
+        .is_some()
 }
 
-fn table(layout: Layout) -> &'static Lookup<Entry> {
-    static TABLES: OnceLock<Vec<Lookup<Entry>>> = OnceLock::new();
-    let tables = TABLES.get_or_init(|| {
-        Layout::ALL
-            .iter()
-            .map(|&layout| {
-                let mut lookup = Lookup::new();
-                for row in rows(layout) {
-                    lookup.insert(row.key, row.entry);
-                }
-                lookup
-            })
-            .collect()
-    });
+struct Table {
+    lookup: Lookup<Entry>,
+    /// Vowel sign parts and the sign they make together, from rows that key 1 sign
+    /// on 2 or more sign glyphs; they join even with other glyphs typed between.
+    joins: Vec<(String, String)>,
+}
+
+fn table(layout: Layout) -> &'static Table {
+    static TABLES: OnceLock<Vec<Table>> = OnceLock::new();
+    let tables = TABLES.get_or_init(|| Layout::ALL.iter().map(|&l| build(l)).collect());
     &tables[layout.index()]
+}
+
+fn build(layout: Layout) -> Table {
+    let mut lookup = Lookup::new();
+    let mut multi = Vec::new();
+    for row in rows(layout) {
+        if row.key.chars().count() > 1 {
+            if let Entry::Sign(sign) = &row.entry {
+                multi.push((row.key.clone(), sign.clone()));
+            }
+        }
+        lookup.insert(row.key, row.entry);
+    }
+    let part = |c: char| match lookup.get(c.encode_utf8(&mut [0; 4])) {
+        Some(Entry::Sign(s)) if !s.is_empty() => Some(s.clone()),
+        _ => None,
+    };
+    let joins = multi
+        .into_iter()
+        .filter_map(|(key, sign)| {
+            let parts: String = key.chars().map(part).collect::<Option<_>>()?;
+            (parts.nfc().collect::<String>() != sign).then_some((parts, sign))
+        })
+        .collect();
+    Table { lookup, joins }
 }
 
 /// Builds the output and both reports in 1 pass.
 struct Writer {
+    joins: &'static [(String, String)],
     out: String,
     unknown: Vec<Unknown>,
     malformed: Vec<Range<usize>>,
@@ -210,8 +236,9 @@ struct Writer {
 }
 
 impl Writer {
-    fn with_capacity(capacity: usize) -> Self {
+    fn new(capacity: usize, joins: &'static [(String, String)]) -> Self {
         Writer {
+            joins,
             out: String::with_capacity(capacity),
             unknown: Vec::new(),
             malformed: Vec::new(),
@@ -305,7 +332,7 @@ impl Writer {
     fn flush(&mut self) {
         if let Some(s) = self.syllable.take() {
             let start = self.out.len();
-            if !s.write(&mut self.out) {
+            if !s.write(&mut self.out, self.joins) {
                 self.malformed.push(start..self.out.len());
             }
         }
@@ -389,7 +416,7 @@ impl Syllable {
     }
 
     /// Writes the syllable in Unicode order; false if it is not a valid syllable.
-    fn write(&self, out: &mut String) -> bool {
+    fn write(&self, out: &mut String, joins: &[(String, String)]) -> bool {
         let letter: Vec<char> = self.letter.chars().collect();
         let head = letter.first().copied();
         let mut s = String::new();
@@ -404,7 +431,13 @@ impl Syllable {
             s.push(o);
         }
         s.extend(&letter[cluster..]);
-        s.push_str(&self.signs);
+        let mut signs = Cow::from(&self.signs);
+        for (parts, sign) in joins {
+            if signs.contains(parts.as_str()) {
+                signs = Cow::from(signs.replace(parts.as_str(), sign));
+            }
+        }
+        s.push_str(&signs);
         if self.virama {
             s.push(VIRAMA);
         }
@@ -417,6 +450,8 @@ impl Syllable {
         let on_vowel = head.is_some_and(|c| class(c) == Class::Vowel);
         let valid = !(self.needs_sign && !self.signed)
             && vowel_signs <= 1
+            && !(self.virama && vowel_signs > 0)
+            && !repeats_a_modifier(&self.mods)
             && !(on_vowel && (self.arka || self.signed || !self.ottus.is_empty()));
         out.push_str(&composed);
         out.push_str(&self.rejected);
@@ -631,6 +666,25 @@ mod tests {
     }
 
     #[test]
+    fn a_repeated_modifier_is_malformed() {
+        let c = report("PÀAA");
+        assert_eq!(c.text, "ಕಂಂ");
+        assert_eq!(c.malformed, vec![0..9]);
+        let c = akruti(&[0xB6, 0xAA, 0xAA]);
+        assert_eq!(c.text, "ಲಿಂಂ");
+        assert_eq!(c.malformed.len(), 1);
+        assert!(report("PÀAB").is_clean());
+    }
+
+    #[test]
+    fn a_vowel_sign_with_a_virama_is_malformed() {
+        assert_eq!(report("PÉï").malformed.len(), 1);
+        assert_eq!(akruti(&[0x79, 0xEA, 0xD2]).malformed.len(), 1);
+        assert_eq!(akruti(&[0x79, 0xEA, 0xD2, 0xBD]).malformed.len(), 1);
+        assert!(report("Pï").is_clean());
+    }
+
+    #[test]
     fn syllable_starts_skip_marks() {
         assert_eq!(nudi_syllable_starts(""), Vec::<usize>::new());
         assert_eq!(nudi_syllable_starts("ÀP"), [0, 2]);
@@ -712,6 +766,22 @@ mod tests {
     }
 
     #[test]
+    fn kan_eng_builds_ye_on_either_circle() {
+        for codes in [[0xF9, 0xE1, 0xE5, 0xE1], [0x8C, 0xE1, 0xE5, 0xE1]] {
+            let c = kan_eng(&codes);
+            assert!(c.is_clean(), "{c:?}");
+            assert_eq!(c.text, "ಯೆ");
+        }
+        let c = kan_eng(&[0xB8, 0xE5, 0xF9, 0xE1, 0xE5, 0xE1, 0xF9, 0xB6, 0xDC, 0xE1]);
+        assert!(c.is_clean(), "{c:?}");
+        assert_eq!(c.text, "ನೆಯೆಂದು");
+        let e = super::super::from_unicode("ಯೆ", Layout::KanEng);
+        assert_eq!(e.text, decode_windows_1252(&[0xF9, 0xE1, 0xE5, 0xE1]));
+        let back = to_unicode(&e.text, Layout::KanEng, &Options::default());
+        assert_eq!(back.text, "ಯೆ");
+    }
+
+    #[test]
     fn kan_eng_reads_both_typings_of_ma_and_keeps_latin() {
         for (codes, text) in [
             (&[0xC9, 0xDC, 0xE1][..], "ಮ"),
@@ -754,6 +824,35 @@ mod tests {
         );
         assert_eq!(akruti(&[0x64, 0xE2, 0x5F, 0x20, 0x57]).text, "ಕ್ಷ್ಮ");
         assert_eq!(akruti(&[0x79, 0xE2, 0x20, 0x79, 0xE2]).text, "ತ ತ");
+    }
+
+    #[test]
+    fn subscripts_ra_and_ta_typed_after_a_space_join_the_syllable_before() {
+        for (codes, text) in [
+            (&[0xBB, 0x20, 0x5A][..], "ತ್ರಿ"),
+            (&[0xBB, 0xA0, 0x5A], "ತ್ರಿ"),
+            (&[0x79, 0xEA, 0x20, 0xE8], "ತ್ತೈ"),
+            (&[0x79, 0xEA, 0xA0, 0xE8], "ತ್ತೈ"),
+        ] {
+            let c = akruti(codes);
+            assert!(c.is_clean(), "{codes:02X?}: {c:?}");
+            assert_eq!(c.text, text);
+        }
+    }
+
+    #[test]
+    fn sign_parts_join_with_glyphs_typed_between() {
+        for (codes, text) in [
+            (&[0x79, 0xEA, 0x4B, 0x20, 0xBD][..], "ತ್ತೈ"),
+            (&[0x7A, 0xEA, 0x20, 0xBD, 0xCB], "ರ್ಥೈ"),
+        ] {
+            let c = akruti(codes);
+            assert!(c.is_clean(), "{codes:02X?}: {c:?}");
+            assert_eq!(c.text, text);
+        }
+        let c = shree(&[0xD3, 0xDD, 0x52, 0xE7]);
+        assert!(c.is_clean(), "{c:?}");
+        assert_eq!(c.text, "ಸ್ಕೈ");
     }
 
     #[test]
