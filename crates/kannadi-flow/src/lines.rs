@@ -34,8 +34,10 @@ enum Reading {
 
 impl Document {
     /// The document as lines: 1 per paragraph, and an empty line between
-    /// stories. `layout` gives the layout of a font name, or `None` for a font
-    /// with no table; [`kannadi::legacy::font_layout`] is the usual choice.
+    /// stories. `layout` gives the layout of a font name, or `None` for any
+    /// other font; [`kannadi::legacy::font_layout`] is the usual choice. A font
+    /// with no layout that [`kannadi::legacy::is_legacy_font`] knows gives
+    /// [`Part::NoTable`].
     pub fn lines(&self, layout: impl Fn(&str) -> Option<Layout>) -> Vec<Vec<Part>> {
         let readings: Vec<Reading> = self
             .fonts
@@ -54,8 +56,8 @@ impl Document {
             for paragraph in &story.paragraphs {
                 let mut line = Line::default();
                 for run in paragraph {
-                    let font = run.font.filter(|&f| f < readings.len());
-                    match font.map_or(Reading::Text, |f| readings[f]) {
+                    let reading = run.font.and_then(|f| Some((f, *readings.get(f)?)));
+                    match reading.map_or(Reading::Text, |(_, r)| r) {
                         Reading::Legacy(layout, digits) => {
                             for c in run.text.chars() {
                                 let code = glyph_code(c);
@@ -66,10 +68,12 @@ impl Document {
                                 }
                             }
                         }
-                        Reading::NoTable => line.parts.push(Part::NoTable {
-                            font: font.unwrap_or_default(),
-                            text: run.text.clone(),
-                        }),
+                        Reading::NoTable => {
+                            line.parts.extend(reading.map(|(font, _)| Part::NoTable {
+                                font,
+                                text: run.text.clone(),
+                            }))
+                        }
                         Reading::Text => run.text.chars().for_each(|c| line.text(c)),
                     }
                 }

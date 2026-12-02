@@ -29,19 +29,21 @@ toUnicode("PÀ£ÀßqÀ", "nudi", new NudiOptions()).text; // ಕನ್ನಡ
 
 Layouts are `"nudi"` (also `"baraha"`), `"akruti"`, `"shree-lipi"`, `"nudi-b"` and `"kan-eng"`. The options argument is required: pass `new NudiOptions()`, which sets `kannadaDigits` and `zeroAsAnusvara`. A conversion keeps glyphs it cannot place and lists their positions in `unknown` (in the input) and `unknownInText` (in the output). `malformed` is a flat list of start and end pairs in the output. All positions are in UTF-16 units, so they index JavaScript strings directly. TypeScript types are included.
 
-`readWord(bytes)` reads a Word 97 to 2003 `.doc` file or an RTF file, given as a `Uint8Array`, and returns its text as segments: `texts`, the `layouts` to convert each one in (`""` for text to keep as it is), and `kannadaDigits` (1 for a segment in a font such as Nudi 04 k, which draws Kannada digits). Paragraphs are separated by `\n`. It throws for any other file, and for Word 6 or 95 and password-protected files.
+`readWord(bytes)` reads a Word 97 to 2003 `.doc` file or an RTF file, given as a `Uint8Array`, and returns its text as segments: `texts`, the `layouts` to convert each one in (`""` for text to keep as it is), and `kannadaDigits` (1 for a segment in a font such as Nudi 04 k, which draws Kannada digits). Paragraphs are separated by `\n`, with an empty line between the body, footnotes, headers and other parts. Each getter copies its array out of WebAssembly, so read each once. It throws for any other file, and for Word 6 or 95 and password-protected files.
 
 ```js
 import { readFileSync } from "node:fs";
 import { readWord, toUnicode, NudiOptions } from "kannadi";
 
 const word = readWord(readFileSync("letter.doc"));
-const text = word.texts
+const { texts, layouts, kannadaDigits } = word;
+word.free();
+const text = texts
   .map((t, i) => {
-    if (!word.layouts[i]) return t;
+    if (!layouts[i]) return t;
     const options = new NudiOptions();
-    options.kannadaDigits = word.kannadaDigits[i] === 1;
-    return toUnicode(t, word.layouts[i], options).text;
+    options.kannadaDigits = kannadaDigits[i] === 1;
+    return toUnicode(t, layouts[i], options).text;
   })
   .join("");
 ```

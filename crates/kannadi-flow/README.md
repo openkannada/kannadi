@@ -1,6 +1,6 @@
 # kannadi-flow
 
-Reads Word 97 to 2003 `.doc` files and RTF files for their text and the font of each run, and sorts the runs into legacy Kannada font text and other text. The `kannadi` command and the [online editor](https://openkannada.org/editor/) use it to convert old Nudi, Baraha, Akruti, Shree-Lipi, Nudi B-Akshara and Kan-Eng documents to Unicode.
+Reads Word 97 to 2003 `.doc` files and RTF files for their text and the font of each run, and sorts the runs into legacy Kannada font text and other text. The `kannadi` command uses it to convert old Nudi, Baraha, Akruti, Shree-Lipi, Nudi B-Akshara and Kan-Eng documents to Unicode, and the WebAssembly bindings expose it as `readWord`.
 
 ```rust
 use kannadi::legacy::{font_layout, to_unicode, Options};

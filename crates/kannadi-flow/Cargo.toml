@@ -13,7 +13,7 @@ categories = ["parser-implementations", "text-processing", "internationalization
 include = ["src/**/*.rs", "README.md"]
 
 [features]
-# Builds small .doc files for tests, in this crate and in kannadi-cli.
+# Builds small .doc files for tests, in this crate and in kannadi-cli. Not a stable API.
 test-files = []
 
 [dependencies]
