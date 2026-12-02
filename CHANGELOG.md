@@ -27,6 +27,7 @@
 ### Changed
 
 - The README is shorter: results, the parts of the workspace, supported fonts and install. The library guide moved to `docs/library.md`, the command-line guide to `docs/cli.md` and the editor page guide to `docs/editor.md`. The library guide's examples run as doctests.
+- `legacy::best_layout` (`bestLayout` in WebAssembly) is about 25 times faster natively and 18 times faster in WebAssembly: 10 MB of Nudi text takes 0.3 s natively, down from 7.6 s, and 0.6 s in WebAssembly, down from 10 s. A layout stops being read once its score cannot win, the layout that ranks best on the first 4 KB is tried first, and the glyph lookup no longer hashes a new string per character. It picks the same layout as before, and conversion output is unchanged; `cargo run --release --example best_layout` times it.
 - Breaking: `normalize` now gives the profile's canonical form, so it changes text the 0.1.0 version left alone. Besides NFC, look-alike vowel letters and repeated marks, it builds ಔ from ಒ + ೌ, moves a nukta to its consonant, and settles joiners: ZWJ after a virama becomes ZWNJ, ರ + virama + ZWJ becomes ರ + ZWJ + virama, a joiner between a consonant and its virama goes, and joiners that change nothing are removed.
 
 ## 0.1.0 - 2026-11-18

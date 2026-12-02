@@ -2,7 +2,7 @@ use std::borrow::Cow;
 use std::ops::Range;
 use std::sync::OnceLock;
 
-use unicode_normalization::UnicodeNormalization;
+use unicode_normalization::{is_nfc_quick, IsNormalized, UnicodeNormalization};
 
 use crate::chars::{class, Class, ANUSVARA, VIRAMA};
 use crate::lookup::Lookup;
@@ -78,28 +78,58 @@ impl Conversion {
 /// assert!(converted.is_clean());
 /// ```
 pub fn to_unicode(text: &str, layout: Layout, options: &Options) -> Conversion {
-    let Table { lookup, joins } = table(layout);
-    let chars: Vec<(usize, char)> = text.char_indices().collect();
-    let mut writer = Writer::new(text.len() * 2, joins);
-    let mut i = 0;
-    while i < chars.len() {
-        // A sequence that starts with a space joins the syllable before it, if any.
-        let matched = lookup
-            .longest_match(chars[i..].iter().map(|&(_, c)| c))
-            .filter(|_| !chars[i].1.is_whitespace() || writer.in_syllable());
-        let Some((entry, len)) = matched else {
-            let starts_syllable = matches!(
-                lookup.longest_match(chars[i + 1..].iter().map(|&(_, c)| c)),
-                Some((Entry::Letter(_) | Entry::Base(_), _))
-            ) || chars.get(i + 1).is_some_and(|&(_, c)| is_letter(c));
-            writer.plain(chars[i], options, starts_syllable);
-            i += 1;
-            continue;
-        };
-        writer.apply(entry, &chars[i..i + len]);
-        i += len;
-    }
+    let table = table(layout);
+    let mut writer = Writer::new(text.len() * 2, &table.joins);
+    decode(text, table, options, &mut writer, |_| true);
     writer.finish()
+}
+
+/// How many steps [`decode`] takes between calls to its `go_on`.
+const CHECK_EVERY: usize = 256;
+
+/// Feeds `text` to `writer`. Every [`CHECK_EVERY`] steps it asks `go_on`, and stops
+/// with false if the answer is false.
+fn decode(
+    text: &str,
+    table: &'static Table,
+    options: &Options,
+    writer: &mut Writer,
+    mut go_on: impl FnMut(&Writer) -> bool,
+) -> bool {
+    let lookup = &table.lookup;
+    let mut pos = 0;
+    let mut steps = 0usize;
+    // The match at `pos`, when the step before looked it up already.
+    let mut ahead = None;
+    while let Some(c) = text[pos..].chars().next() {
+        steps += 1;
+        if steps % CHECK_EVERY == 0 && !go_on(writer) {
+            return false;
+        }
+        let rest = &text[pos..];
+        let found = ahead
+            .take()
+            .unwrap_or_else(|| lookup.longest_match(rest.chars()));
+        // A sequence that starts with a space joins the syllable before it, if any.
+        match found.filter(|_| !c.is_whitespace() || writer.in_syllable()) {
+            Some((entry, len)) => {
+                let bytes = rest.chars().take(len).map(char::len_utf8).sum();
+                writer.apply(entry, pos, &rest[..bytes]);
+                pos += bytes;
+            }
+            None => {
+                let next = &rest[c.len_utf8()..];
+                let next_match = lookup.longest_match(next.chars());
+                let starts_syllable =
+                    matches!(next_match, Some((Entry::Letter(_) | Entry::Base(_), _)))
+                        || next.chars().next().is_some_and(is_letter);
+                writer.plain((pos, c), options, starts_syllable);
+                ahead = Some(next_match);
+                pos += c.len_utf8();
+            }
+        }
+    }
+    true
 }
 
 /// Converts text typed in a Nudi or Baraha ANSI font to Unicode Kannada: the same
@@ -127,20 +157,87 @@ pub fn nudi_to_unicode(text: &str, options: &Options) -> Conversion {
 /// assert_eq!(best_layout("dâ}â"), Layout::Akruti);
 /// ```
 pub fn best_layout(text: &str) -> Layout {
-    // On a tie, fewer Latin letters wins, as a layout that draws Latin at the ASCII
-    // codes reads any other layout's text cleanly as English; then fewer viramas, as
-    // legacy text read in the wrong layout often comes out as a run of clusters,
-    // such as ದ್ಬ್ಟ for ಅಥವಾ.
-    let score = |layout: Layout| {
-        let c = to_unicode(text, layout, &Options::default());
-        let latin = c.text.chars().filter(char::is_ascii_alphabetic).count();
-        let viramas = c.text.chars().filter(|&ch| ch == VIRAMA).count();
-        (c.unknown.len() + c.malformed.len(), latin, viramas)
-    };
-    Layout::ALL
-        .into_iter()
-        .min_by_key(|&layout| score(layout))
-        .unwrap_or(Layout::Nudi)
+    best_in_order(text, trial_order(text))
+}
+
+/// The layout with the lowest score, then the first in [`Layout::ALL`], trying
+/// layouts in `order`. Every count in a score only grows as the text is read, so a
+/// layout whose score so far already loses to a finished layout's is dropped.
+fn best_in_order(text: &str, order: [Layout; 5]) -> Layout {
+    let mut best: Option<(Score, Layout)> = None;
+    for layout in order {
+        let bound = best.map(|(score, l)| (score, l.index()));
+        let Some(score) = score(text, layout, bound) else {
+            continue;
+        };
+        if bound.map_or(true, |bound| (score, layout.index()) < bound) {
+            best = Some((score, layout));
+        }
+    }
+    best.map_or(Layout::Nudi, |(_, layout)| layout)
+}
+
+/// The layouts in the order their scores on the start of `text` rank them, so that
+/// [`best_layout`] most likely tries the winner first and the rest stop early.
+fn trial_order(text: &str) -> [Layout; 5] {
+    let mut order = Layout::ALL;
+    if text.len() > SAMPLE {
+        let mut end = SAMPLE;
+        while !text.is_char_boundary(end) {
+            end -= 1;
+        }
+        order.sort_by_cached_key(|&layout| score(&text[..end], layout, None));
+    }
+    order
+}
+
+/// How many bytes from the start of the text [`trial_order`] reads.
+const SAMPLE: usize = 4096;
+
+/// Unknown glyphs and malformed syllables, then Latin letters, then viramas. On a
+/// tie in the first, fewer Latin letters wins, as a layout that draws Latin at the
+/// ASCII codes reads any other layout's text cleanly as English; then fewer viramas,
+/// as legacy text read in the wrong layout often comes out as a run of clusters,
+/// such as ದ್ಬ್ಟ for ಅಥವಾ.
+type Score = (usize, usize, usize);
+
+/// The score of `text` in `layout`, or None once (score so far, layout index)
+/// passes `bound`.
+fn score(text: &str, layout: Layout, bound: Option<(Score, usize)>) -> Option<Score> {
+    let table = table(layout);
+    let mut writer = Writer::new(text.len() * 2, &table.joins);
+    let mut tally = Tally::default();
+    let finished = decode(text, table, &Options::default(), &mut writer, |w| {
+        bound.map_or(true, |bound| (tally.score(w), layout.index()) < bound)
+    });
+    finished.then(|| {
+        writer.flush();
+        tally.score(&writer)
+    })
+}
+
+/// Counts Latin letters and viramas in a writer's output as it grows.
+#[derive(Default)]
+struct Tally {
+    counted: usize,
+    latin: usize,
+    viramas: usize,
+}
+
+impl Tally {
+    fn score(&mut self, writer: &Writer) -> Score {
+        debug_assert!(self.counted <= writer.out.len());
+        for c in writer.out[self.counted..].chars() {
+            self.latin += usize::from(c.is_ascii_alphabetic());
+            self.viramas += usize::from(c == VIRAMA);
+        }
+        self.counted = writer.out.len();
+        (
+            writer.unknown.len() + writer.malformed.len(),
+            self.latin,
+            self.viramas,
+        )
+    }
 }
 
 /// Byte offsets in legacy `text` where a syllable or other character starts, in
@@ -226,13 +323,16 @@ fn build(layout: Layout) -> Table {
     Table { lookup, joins }
 }
 
-/// Builds the output and both reports in 1 pass.
+/// Builds the output and both reports in 1 pass. The output only grows.
 struct Writer {
     joins: &'static [(String, String)],
     out: String,
     unknown: Vec<Unknown>,
     malformed: Vec<Range<usize>>,
-    syllable: Option<Syllable>,
+    /// The syllable being read, if `open`; its buffers are reused for the next.
+    syllable: Syllable,
+    open: bool,
+    scratch: String,
 }
 
 impl Writer {
@@ -242,11 +342,14 @@ impl Writer {
             out: String::with_capacity(capacity),
             unknown: Vec::new(),
             malformed: Vec::new(),
-            syllable: None,
+            syllable: Syllable::default(),
+            open: false,
+            scratch: String::new(),
         }
     }
 
-    fn apply(&mut self, entry: &Entry, glyphs: &[(usize, char)]) {
+    /// Applies `entry`, matched by `glyphs` at byte `offset` of the input.
+    fn apply(&mut self, entry: &Entry, offset: usize, glyphs: &str) {
         match entry {
             Entry::Letter(letter) => self.start(letter, false),
             Entry::Base(letter) => self.start(letter, true),
@@ -255,29 +358,28 @@ impl Writer {
                 self.flush();
                 self.out.push_str(l);
             }
-            _ => match self.syllable.as_mut() {
-                Some(s) => {
-                    if !s.add(entry) {
-                        s.rejected.extend(glyphs.iter().map(|&(_, g)| g));
-                        self.report(glyphs);
-                    }
+            _ if self.open => {
+                if !self.syllable.add(entry) {
+                    self.syllable.rejected.push_str(glyphs);
+                    self.report(offset, glyphs);
                 }
-                None => self.stray(entry, glyphs),
-            },
+            }
+            _ => self.stray(entry, offset, glyphs),
         }
     }
 
     fn in_syllable(&self) -> bool {
-        self.syllable.is_some()
+        self.open
     }
 
     fn start(&mut self, letter: &str, needs_sign: bool) {
         self.flush();
-        self.syllable = Some(Syllable::new(letter, needs_sign));
+        self.syllable.reset(letter, needs_sign);
+        self.open = true;
     }
 
     /// Writes a sign, subscript or mark that has no syllable to attach to.
-    fn stray(&mut self, entry: &Entry, glyphs: &[(usize, char)]) {
+    fn stray(&mut self, entry: &Entry, offset: usize, glyphs: &str) {
         let start = self.out.len();
         match entry {
             Entry::Sign(sign) if !sign.is_empty() => self.out.push_str(sign),
@@ -291,8 +393,8 @@ impl Writer {
                 self.out.extend(sign);
             }
             _ => {
-                self.report(glyphs);
-                self.out.extend(glyphs.iter().map(|&(_, g)| g));
+                self.report(offset, glyphs);
+                self.out.push_str(glyphs);
                 return;
             }
         }
@@ -321,18 +423,21 @@ impl Writer {
         self.out.push(c);
     }
 
-    fn report(&mut self, glyphs: &[(usize, char)]) {
-        self.unknown.extend(
-            glyphs
-                .iter()
-                .map(|&(offset, glyph)| Unknown { offset, glyph }),
-        );
+    fn report(&mut self, offset: usize, glyphs: &str) {
+        self.unknown
+            .extend(glyphs.char_indices().map(|(i, glyph)| Unknown {
+                offset: offset + i,
+                glyph,
+            }));
     }
 
     fn flush(&mut self) {
-        if let Some(s) = self.syllable.take() {
+        if std::mem::take(&mut self.open) {
             let start = self.out.len();
-            if !s.write(&mut self.out, self.joins) {
+            if !self
+                .syllable
+                .write(&mut self.out, &mut self.scratch, self.joins)
+            {
                 self.malformed.push(start..self.out.len());
             }
         }
@@ -348,6 +453,7 @@ impl Writer {
     }
 }
 
+#[derive(Default)]
 struct Syllable {
     letter: String,
     needs_sign: bool,
@@ -362,18 +468,18 @@ struct Syllable {
 }
 
 impl Syllable {
-    fn new(letter: &str, needs_sign: bool) -> Self {
-        Syllable {
-            letter: letter.to_string(),
-            needs_sign,
-            signed: false,
-            signs: String::new(),
-            virama: false,
-            ottus: Vec::new(),
-            arka: false,
-            mods: String::new(),
-            rejected: String::new(),
-        }
+    /// Starts a new syllable on `letter`, keeping the buffers.
+    fn reset(&mut self, letter: &str, needs_sign: bool) {
+        self.letter.clear();
+        self.letter.push_str(letter);
+        self.needs_sign = needs_sign;
+        self.signed = false;
+        self.signs.clear();
+        self.virama = false;
+        self.ottus.clear();
+        self.arka = false;
+        self.mods.clear();
+        self.rejected.clear();
     }
 
     /// Adds a glyph to the syllable; false if it cannot belong here.
@@ -407,30 +513,34 @@ impl Syllable {
     }
 
     fn aspirate(&mut self) -> bool {
-        let mut chars = self.letter.chars();
-        let Some(aspirated) = chars.next().and_then(aspirated) else {
+        let Some(head) = self.letter.chars().next() else {
             return false;
         };
-        self.letter = std::iter::once(aspirated).chain(chars).collect();
+        let Some(aspirated) = aspirated(head) else {
+            return false;
+        };
+        self.letter
+            .replace_range(..head.len_utf8(), aspirated.encode_utf8(&mut [0; 4]));
         true
     }
 
-    /// Writes the syllable in Unicode order; false if it is not a valid syllable.
-    fn write(&self, out: &mut String, joins: &[(String, String)]) -> bool {
-        let letter: Vec<char> = self.letter.chars().collect();
-        let head = letter.first().copied();
-        let mut s = String::new();
+    /// Writes the syllable in Unicode order, building it in `s`; false if it is not
+    /// a valid syllable.
+    fn write(&self, out: &mut String, s: &mut String, joins: &[(String, String)]) -> bool {
+        let letter = self.letter.as_str();
+        let head = letter.chars().next();
+        s.clear();
         if self.arka {
             s.push('ರ');
             s.push(VIRAMA);
         }
-        let cluster = cluster_len(&letter);
-        s.extend(&letter[..cluster]);
+        let cluster = cluster_len(letter);
+        s.push_str(&letter[..cluster]);
         for &o in &self.ottus {
             s.push(VIRAMA);
             s.push(o);
         }
-        s.extend(&letter[cluster..]);
+        s.push_str(&letter[cluster..]);
         let mut signs = Cow::from(&self.signs);
         for (parts, sign) in joins {
             if signs.contains(parts.as_str()) {
@@ -442,8 +552,13 @@ impl Syllable {
             s.push(VIRAMA);
         }
         s.push_str(&self.mods);
-        let composed: String = s.nfc().collect();
-        let vowel_signs = composed
+        let start = out.len();
+        if is_nfc_quick(s.chars()) == IsNormalized::Yes {
+            out.push_str(s);
+        } else {
+            out.extend(s.nfc());
+        }
+        let vowel_signs = out[start..]
             .chars()
             .filter(|&c| class(c) == Class::VowelSign)
             .count();
@@ -453,7 +568,6 @@ impl Syllable {
             && !(self.virama && vowel_signs > 0)
             && !repeats_a_modifier(&self.mods)
             && !(on_vowel && (self.arka || self.signed || !self.ottus.is_empty()));
-        out.push_str(&composed);
         out.push_str(&self.rejected);
         valid
     }
@@ -461,17 +575,21 @@ impl Syllable {
 
 /// Where subscripts typed after a letter join it: after its consonant cluster, such
 /// as ಕ್ಷ in ಕ್ಷಿ, but before a final ್ರ, which Unicode keeps last (ಶ್ರೀ with ಕ is
-/// ಶ್ಕ್ರೀ). A vowel letter counts as 1.
-fn cluster_len(letter: &[char]) -> usize {
-    let mut end = usize::from(!letter.is_empty());
-    while end + 1 < letter.len()
-        && letter[end] == VIRAMA
-        && class(letter[end + 1]) == Class::Consonant
-    {
-        end += 2;
+/// ಶ್ಕ್ರೀ). A vowel letter counts as 1. The length is in bytes.
+fn cluster_len(letter: &str) -> usize {
+    let mut end = letter.chars().next().map_or(0, char::len_utf8);
+    loop {
+        let mut next = letter[end..].chars();
+        match (next.next(), next.next()) {
+            (Some(VIRAMA), Some(c)) if class(c) == Class::Consonant => {
+                end += VIRAMA.len_utf8() + c.len_utf8();
+            }
+            _ => break,
+        }
     }
-    if end >= 3 && letter[end - 2] == VIRAMA && letter[end - 1] == 'ರ' {
-        end -= 2;
+    const VIRAMA_RA: &str = "\u{0CCD}ರ";
+    if end > VIRAMA_RA.len() && letter[..end].ends_with(VIRAMA_RA) {
+        end -= VIRAMA_RA.len();
     }
     end
 }
@@ -682,6 +800,42 @@ mod tests {
         assert_eq!(akruti(&[0x79, 0xEA, 0xD2]).malformed.len(), 1);
         assert_eq!(akruti(&[0x79, 0xEA, 0xD2, 0xBD]).malformed.len(), 1);
         assert!(report("Pï").is_clean());
+    }
+
+    #[test]
+    fn a_layout_stops_once_it_cannot_win() {
+        let text = "PÀ£ÀßqÀ ".repeat(1000);
+        let nudi = score(&text, Layout::Nudi, None).unwrap();
+        assert_eq!(nudi, (0, 0, 1000));
+        let after_nudi = Some((nudi, Layout::Nudi.index()));
+        assert_eq!(score(&text, Layout::Akruti, after_nudi), None);
+        assert_eq!(
+            score(&text, Layout::Akruti, None).map(|s| s > nudi),
+            Some(true)
+        );
+    }
+
+    #[test]
+    fn a_tie_goes_to_the_first_layout_in_all() {
+        let text = format!("{}{}", "ಕನ್ನಡ ".repeat(100), "ಕ ".repeat(1000));
+        let tie = score(&text, Layout::Nudi, None).unwrap();
+        assert_eq!(score(&text, Layout::Akruti, None), Some(tie));
+        let after_akruti = Some((tie, Layout::Akruti.index()));
+        assert_eq!(score(&text, Layout::Nudi, after_akruti), Some(tie));
+        let after_nudi = Some((tie, Layout::Nudi.index()));
+        assert_eq!(score(&text, Layout::Akruti, after_nudi), None);
+        let mut backwards = Layout::ALL;
+        backwards.reverse();
+        assert_eq!(best_in_order(&text, backwards), Layout::Nudi);
+    }
+
+    #[test]
+    fn layouts_are_tried_in_the_order_the_start_of_the_text_ranks_them() {
+        let akruti = decode_windows_1252(&[0x64, 0xE2, 0x7D, 0xE2, 0x20]).repeat(2000);
+        assert_eq!(trial_order(&akruti)[0], Layout::Akruti);
+        assert_eq!(trial_order(&akruti[..10]), Layout::ALL);
+        let unicode = "ಕನ್ನಡ ".repeat(1000);
+        assert_eq!(trial_order(&unicode), Layout::ALL);
     }
 
     #[test]
