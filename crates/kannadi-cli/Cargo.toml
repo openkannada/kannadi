@@ -28,9 +28,10 @@ kannadi = { path = "../kannadi", version = "0.1.0" }
 kannadi-typing = { path = "../kannadi-typing", version = "0.1.0" }
 lopdf = { version = "0.47.0", default-features = false }
 zip = { version = "9.6.0", default-features = false, features = ["deflate"] }
-cfb = "0.16.0"
+kannadi-flow = { path = "../kannadi-flow", version = "0.1.0" }
 
 [dev-dependencies]
+kannadi-flow = { path = "../kannadi-flow", features = ["test-files"] }
 proptest = "1.12"
 tempfile = "3.27.0"
 

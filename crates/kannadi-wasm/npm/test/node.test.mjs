@@ -45,3 +45,15 @@ test("finds layouts from fonts and text, and rejects unknown layouts", () => {
   assert.equal(kannadi.bestLayout(NUDI), "nudi");
   assert.throws(() => kannadi.toUnicode("x", "devanagari", new kannadi.NudiOptions()), /unknown layout/);
 });
+
+test("reads .doc and RTF files as segments to convert or keep", () => {
+  const rtf = new TextEncoder().encode("{\\rtf1\\ansi{\\fonttbl{\\f0 Nudi 04 k;}{\\f1 Arial;}}\\f0 P\\'c0\\'a3\\'df 12\\f1  Office\\par}");
+  const word = kannadi.readWord(rtf);
+  assert.deepEqual(word.texts, ["PÀ£ß 12", " Office"]);
+  assert.deepEqual(word.layouts, ["nudi", ""]);
+  assert.deepEqual(Array.from(word.kannadaDigits), [1, 0]);
+  const options = new kannadi.NudiOptions();
+  options.kannadaDigits = word.kannadaDigits[0] === 1;
+  assert.equal(kannadi.toUnicode(word.texts[0], word.layouts[0], options).text, "ಕನ್ನ ೧೨");
+  assert.throws(() => kannadi.readWord(new Uint8Array([1, 2, 3])), /not a Word document/);
+});

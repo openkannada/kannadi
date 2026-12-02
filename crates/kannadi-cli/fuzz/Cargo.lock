@@ -129,9 +129,18 @@ name = "kannadi-cli-fuzz"
 version = "0.0.0"
 dependencies = [
  "anyhow",
+ "kannadi",
+ "kannadi-flow",
+ "libfuzzer-sys",
+]
+
+[[package]]
+name = "kannadi-flow"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
  "cfb",
  "kannadi",
- "libfuzzer-sys",
 ]
 
 [[package]]

@@ -5,7 +5,7 @@ use anyhow::{bail, Result};
 
 use super::bytes::{slice, u16_at, u32_at, u8_at};
 use super::sprm::{ends_row, CharProps};
-use crate::flow::Font;
+use crate::Font;
 
 /// A run of characters stored together in the WordDocument stream ([MS-DOC] 2.9.177).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

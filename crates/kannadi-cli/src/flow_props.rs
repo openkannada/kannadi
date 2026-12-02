@@ -7,8 +7,8 @@ use kannadi::legacy::{from_unicode, to_unicode, windows_1252_byte, Layout, Optio
 use proptest::prelude::*;
 
 use crate::convert::{Direction, Settings};
-use crate::doc::build::{font, Doc, Piece, Style};
 use crate::flow_writer::write;
+use kannadi_flow::doc::build::{font, Doc, Piece, Style};
 
 const FONTS: [&str; 5] = [
     "Times New Roman",
@@ -215,7 +215,7 @@ fn rtf_bytes(paragraphs: &[Vec<Run>], escape: &[u8]) -> Vec<u8> {
     out.into_bytes()
 }
 
-fn text_of(document: &crate::flow::Document) -> (String, bool) {
+fn text_of(document: &kannadi_flow::Document) -> (String, bool) {
     let settings = Settings::new(Direction::ToUnicode(Options::default()));
     let (out, report) = write(document, &settings, "test").unwrap();
     let text = String::from_utf8(out).unwrap();
@@ -237,7 +237,7 @@ proptest! {
 
     #[test]
     fn doc_runs_read_back(paragraphs in paragraphs(), compressed in prop::collection::vec(any::<bool>(), 1..4)) {
-        let document = crate::doc::read(&doc_bytes(&paragraphs, &compressed)).unwrap();
+        let document = kannadi_flow::doc::read(&doc_bytes(&paragraphs, &compressed)).unwrap();
         let (text, clean) = text_of(&document);
         prop_assert_eq!(text, expected(&paragraphs));
         prop_assert!(clean);
@@ -245,7 +245,7 @@ proptest! {
 
     #[test]
     fn rtf_runs_read_back(paragraphs in paragraphs(), escape in prop::collection::vec(any::<u8>(), 1..8)) {
-        let document = crate::rtf::read(&rtf_bytes(&paragraphs, &escape)).unwrap();
+        let document = kannadi_flow::rtf::read(&rtf_bytes(&paragraphs, &escape)).unwrap();
         let (text, clean) = text_of(&document);
         prop_assert_eq!(text, expected(&paragraphs));
         prop_assert!(clean);

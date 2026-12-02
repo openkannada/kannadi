@@ -6,7 +6,7 @@ mod shared;
 use shared::*;
 
 libfuzzer_sys::fuzz_target!(|bytes: &[u8]| {
-    if let Ok(document) = doc::read(bytes) {
+    if let Ok(document) = kannadi_flow::doc::read(bytes) {
         write(&document);
     }
 });

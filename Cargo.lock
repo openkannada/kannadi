@@ -822,17 +822,26 @@ name = "kannadi-cli"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "cfb",
  "clap",
  "clap_complete",
  "clap_mangen",
  "kannadi",
+ "kannadi-flow",
  "kannadi-typing",
  "lopdf",
  "proptest",
  "quick-xml",
  "tempfile",
  "zip",
+]
+
+[[package]]
+name = "kannadi-flow"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "cfb",
+ "kannadi",
 ]
 
 [[package]]
@@ -868,6 +877,7 @@ name = "kannadi-wasm"
 version = "0.1.0"
 dependencies = [
  "kannadi",
+ "kannadi-flow",
  "wasm-bindgen",
 ]
 

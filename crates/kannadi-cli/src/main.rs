@@ -1,11 +1,9 @@
 //! `kannadi`: converts folders of documents between legacy Kannada fonts and Unicode.
 
 mod convert;
-mod doc;
 mod docx;
 mod edits;
 mod files;
-mod flow;
 #[cfg(test)]
 mod flow_props;
 mod flow_writer;
@@ -14,7 +12,6 @@ mod html;
 mod normalize;
 mod pdf;
 mod report;
-mod rtf;
 mod txt;
 mod typing;
 
@@ -416,8 +413,10 @@ fn convert_job(job: &Job, settings: &Settings) -> Result<Report> {
         Format::Html => html::convert_file(&bytes, settings)?,
         Format::Docx => docx::convert_file(&bytes, settings)?,
         Format::Pdf => pdf::convert_file(&bytes, settings)?,
-        Format::Doc => flow_writer::write(&doc::read(&bytes)?, settings, "Word .doc")?,
-        Format::Rtf => flow_writer::write(&rtf::read(&bytes)?, settings, "RTF")?,
+        Format::Doc => {
+            flow_writer::write(&kannadi_flow::doc::read(&bytes)?, settings, "Word .doc")?
+        }
+        Format::Rtf => flow_writer::write(&kannadi_flow::rtf::read(&bytes)?, settings, "RTF")?,
     };
     if let Some(dir) = job.output.parent() {
         std::fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;

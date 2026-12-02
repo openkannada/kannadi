@@ -13,4 +13,8 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 kannadi = { path = "../kannadi" }
+kannadi-flow = { path = "../kannadi-flow" }
 wasm-bindgen = "0.2.130"
+
+[dev-dependencies]
+kannadi-flow = { path = "../kannadi-flow", features = ["test-files"] }

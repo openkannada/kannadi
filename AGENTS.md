@@ -73,13 +73,16 @@ crates/kannadi-cli/   the `kannadi` binary: batch conversion of files and folder
   src/docx/           DOCX: styles, and paragraphs, runs and text found by position
   src/pdf/            PDF text: a page reader, font judging, widths, ToUnicode
                       maps and Differences lists
-  src/flow.rs         text read from DOC and RTF files: stories, paragraphs, runs
-  src/flow_writer.rs  writes that text, converting runs in legacy fonts
+  src/flow_writer.rs  writes text read by kannadi-flow, converting runs in legacy fonts
   src/flow_props.rs   property tests: DOC and RTF runs read back as written
+  fuzz/               cargo fuzz targets for the DOC and RTF readers (nightly)
+crates/kannadi-flow/  DOC and RTF files read for their text, for the CLI and kannadi-wasm
+  src/lib.rs          stories, paragraphs and runs; reading a file by its first bytes
+  src/lines.rs        runs sorted into output lines of legacy glyph codes and kept text
   src/doc/            Word 97 to 2003 DOC ([MS-DOC]): FIB, piece table, property
                       pages, stylesheet, font table; build.rs writes test files
+                      (the `test-files` feature)
   src/rtf.rs          RTF: tokenizer, groups, font table, destinations
-  fuzz/               cargo fuzz targets for the DOC and RTF readers (nightly)
 crates/kannadi-typing/  typing Kannada in English letters: ranked words, learning from picks
   src/units.rs        Kannada words as sound units (the inherent a is a unit)
   src/roman.rs        the Latin letters the model reads, and letter chunks

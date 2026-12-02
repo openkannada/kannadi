@@ -1,6 +1,6 @@
 use super::build::{char_style, compound, font, Doc, Piece, Style};
 use super::*;
-use crate::flow::Run;
+use crate::Run;
 
 fn runs(doc: &Document, story: usize) -> Vec<Vec<(Option<&str>, &str)>> {
     doc.stories[story]
