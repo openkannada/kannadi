@@ -3,14 +3,14 @@ name = "kannadi-cli"
 description = "Convert Kannada documents (TXT, HTML, DOCX, DOC, RTF, PDF) typed in Nudi, Baraha ANSI, Nudi B-Akshara, Kan-Eng, Akruti and Shree-Lipi fonts to Unicode, and Unicode to Nudi; type Kannada in English letters"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license = "(MIT OR Apache-2.0) AND CC-BY-SA-4.0"
 repository.workspace = true
 authors.workspace = true
 rust-version = "1.89"
 readme = "README.md"
 keywords = ["kannada", "nudi", "unicode", "converter", "cli"]
 categories = ["command-line-utilities", "text-processing", "internationalization"]
-include = ["src/**/*.rs", "assets/**", "README.md", "LICENSE-MIT", "LICENSE-APACHE"]
+include = ["src/**/*.rs", "assets/**", "README.md", "LICENSE-MIT", "LICENSE-APACHE", "LICENSE-CC-BY-SA"]
 
 [[bin]]
 name = "kannadi"

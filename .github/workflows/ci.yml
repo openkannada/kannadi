@@ -78,6 +78,7 @@ jobs:
           ruby -c kannadi.rb
           grep -q 'releases/download/v9.9.9/kannadi-cli-x86_64-unknown-linux-musl.tar.xz' kannadi.rb
           grep -q 'man1.install' kannadi.rb
+          grep -q 'CC-BY-SA-4.0' kannadi.rb
           head -n 3 sums > partial
           if python3 .github/scripts/homebrew_formula.py 9.9.9 partial; then exit 1; fi
 

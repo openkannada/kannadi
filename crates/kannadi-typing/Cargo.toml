@@ -3,14 +3,14 @@ name = "kannadi-typing"
 description = "Type Kannada in English letters: ranked Kannada words for loosely typed Latin input, learning from the user's picks"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license = "(MIT OR Apache-2.0) AND CC-BY-SA-4.0"
 repository.workspace = true
 authors.workspace = true
 rust-version = "1.89"
 readme = "README.md"
 keywords = ["kannada", "transliteration", "input-method", "ime", "indic"]
 categories = ["text-processing", "internationalization"]
-include = ["src/**/*.rs", "model/kn.typing", "README.md", "LICENSE-MIT", "LICENSE-APACHE"]
+include = ["src/**/*.rs", "model/kn.typing", "README.md", "LICENSE-MIT", "LICENSE-APACHE", "LICENSE-CC-BY-SA"]
 
 [features]
 default = ["bundled"]
