@@ -24,7 +24,7 @@ TEMPLATE = """\
 class Kannadi < Formula
   desc "Convert Kannada documents in legacy fonts such as Nudi to Unicode, and back"
   homepage "https://github.com/openkannada/kannadi"
-  license any_of: ["MIT", "Apache-2.0"]
+  license all_of: [{{ any_of: ["MIT", "Apache-2.0"] }}, "CC-BY-SA-4.0"]
 
   on_macos do
     on_arm do
