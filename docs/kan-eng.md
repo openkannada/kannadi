@@ -28,7 +28,9 @@ Acrobat cannot put a glyph at a code Windows-1252 leaves undefined (81, 8D, 8F, 
 4. Convert all the lines, and read every unknown glyph and malformed syllable against the codes rendered with the embedded glyphs.
 5. Pick fixture lines that cover the table, render each next to its conversion, and read them side by side.
 
-This method misses a glyph read as the wrong letter when the wrong reading still makes well-formed syllables. 9A was first read as ಗ, which gave words such as ಖಾಸಗ, ಮಾನಸಿಕವಾಗ and ಅಂಗೕಕೃತ with no unknown glyph or malformed syllable. It is ಗಿ: Kan-EngPraja draws the same glyph at 9A as at 7B, the 17 distinct lines that use it read as ordinary words with ಗಿ (ಖಾಸಗಿ, ಮಾನಸಿಕವಾಗಿ, ಲೋಕೋಪಯೋಗಿ, ಅಂಗೀಕೃತ), and 2 OCR models read ಗಿ in the lines drawn with each PDF's own font in the [legacy-encodings benchmark](https://github.com/openkannada/legacy-encodings/tree/main/benchmark). 39 of the papers were fetched again for this check. Only 2 of them use 9A, the [2006 errata](https://web.archive.org/web/20060819043246/http://www.kar.nic.in:80/finance/bud2006/errata2006-07.pdf) and the [2007 budget statement](https://web.archive.org/web/20070325155010/http://www.kar.nic.in:80/finance/bud2007/bs07k.pdf), and only 3 of their 72 Kan-Eng font subsets have a glyph at 9A, all Kan-EngPraja, all ಗಿ. 7B is the commoner code, with 17 uses in 6 papers, and the encoder writes it.
+This method misses a glyph read as the wrong letter when the wrong reading still makes well-formed syllables.
+
+9A was first read as ಗ, which gave words such as ಖಾಸಗ, ಮಾನಸಿಕವಾಗ and ಅಂಗೕಕೃತ with no unknown glyph or malformed syllable. It is ಗಿ: Kan-EngPraja draws the same glyph at 9A as at 7B, the 17 distinct lines that use it read as ordinary words with ಗಿ (ಖಾಸಗಿ, ಮಾನಸಿಕವಾಗಿ, ಲೋಕೋಪಯೋಗಿ, ಅಂಗೀಕೃತ), and 2 OCR models read ಗಿ in the lines drawn with each PDF's own font in the [legacy-encodings benchmark](https://github.com/openkannada/legacy-encodings/tree/main/benchmark). Of the 45 papers, 39 could be named and fetched again for this check. Only 2 of them use 9A, the [2006 errata](https://web.archive.org/web/20060819043246/http://www.kar.nic.in:80/finance/bud2006/errata2006-07.pdf) and the [2007 budget statement](https://web.archive.org/web/20070325155010/http://www.kar.nic.in:80/finance/bud2007/bs07k.pdf), and only 3 of their 72 Kan-Eng font subsets have a glyph at 9A, all Kan-EngPraja, all ಗಿ. 7B is typed in 6 of the papers, and the encoder writes it.
 
 ## Results
 
@@ -36,7 +38,7 @@ This method misses a glyph read as the wrong letter when the wrong reading still
 |---|---|
 | Distinct Kannada lines from the 45 papers, in drawing order | 833 lines, 21,455 glyphs: 1 unknown glyph, 10 malformed syllables |
 | Fixture lines read against the embedded glyphs | 123 lines from 36 documents, all equal |
-| Fixture words that encode back to the bytes typed | 372 of 412 (90.3%); the 5 lines with 9A add 5 words the encoder writes with 7B |
+| Fixture words that encode back to the bytes typed | 372 of 412 (90.3%) |
 | All words that encode back to the bytes typed | 1,896 of 2,296 (82.6%); the rest use the other code of a glyph at 2 codes, or put a subscript before the head stroke |
 | Whole fixture lines that `best_layout` gives another layout | 0 of 123 |
 | The 45 papers through `kannadi to-unicode`, all their fonts | 416,431 Kannada characters, 810 unknown glyphs, 3,185 malformed syllables; before this layout, 382,212, 2,199 and 8,491 |

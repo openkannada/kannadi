@@ -7,7 +7,7 @@ Golden fixtures for the legacy converter and for transliteration. Each legacy fi
 | `nudi.tsv` | 12 | Karnataka government web pages, 2002 | Excerpt, see below |
 | `akruti.tsv` | 125 | Karnataka Acts of 2001 to 2003 and the 2002 budget highlights | Excerpt, see below |
 | `nudi-b.tsv` | 190 | 13th Karnataka Legislative Assembly member pages and Karnataka budget papers | Excerpt, see below |
-| `kan-eng.tsv` | 118 | Karnataka budget papers, 2002 to 2011 | Excerpt, see below |
+| `kan-eng.tsv` | 123 | Karnataka budget papers, 2002 to 2011 | Excerpt, see below |
 | `shree-lipi.tsv` | 140 | Written for kannadi and encoded with its Shree-Lipi table | MIT OR Apache-2.0 |
 | `transliteration.tsv` | 38 | Written for kannadi | MIT OR Apache-2.0 |
 
