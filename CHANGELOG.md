@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Kan-Eng: code 9A reads as ಗಿ, a second code of the glyph at 7B. It read as ಗ, so words such as ಖಾಸಗಿ and ಮಾನಸಿಕವಾಗಿ lost their ಿ with no report. Kan-EngPraja draws the same glyph at both codes. The encoder still writes 7B.
+
 ## 0.2.0 - 2026-12-03
 
 The crates.io 0.1.0 versions of `kannadi`, `kannadi-typing`, `kannadi-search` and `kannadi-cli`, published on 2026-12-01, were built from `aa965be`, a later commit than the 2026-11-18 release. They already had most of the changes below: the normalization profile and `kannadi normalize`, `.doc` and `.rtf` reading in `kannadi to-unicode`, `kannadi-typing` and `kannadi type`, `kannadi-search`, the shorter README and the breaking change to `normalize`. 0.2.0 adds the rest: `kannadi-flow`, `readWord` in WebAssembly, the converter fixes and the faster `best_layout`. The GitHub release, the install scripts and the Homebrew formula go from the 2026-11-18 0.1.0 to 0.2.0 with all of it.
