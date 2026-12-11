@@ -223,6 +223,31 @@ fn unicode_pdfs_from_chrome_read_whole() {
 }
 
 #[test]
+fn a_libreoffice_pdf_of_the_legacy_fixture_converts_cleanly() {
+    let fixtures = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures");
+    let tmp = tempfile::tempdir().unwrap();
+    let run = kannadi(
+        &[
+            "to-unicode",
+            &format!("{fixtures}/legacy.pdf"),
+            "--out",
+            "out",
+            "--strict",
+        ],
+        tmp.path(),
+    );
+    assert_eq!(run.status.code(), Some(0), "{run:?}");
+    let text = std::fs::read_to_string(tmp.path().join("out/legacy.pdf.txt")).unwrap();
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines.len(), 14, "{text}");
+    assert_eq!(
+        lines[3],
+        "Rural Development Department, 2002: ಸುಧಾರಣೆಯನ್ನು ಅವಲಂಬಿಸಿದ್ದು, ಮಾನವ"
+    );
+    assert_eq!(lines[8], "ಶಿಕ್ಷಣ, ಆರೋಗ್ಯ, ವೈದ್ಯಕೀಯ ಶಿಕ್ಷಣ, ನೀರು ಸರಬರಾಜು, ಮತ್ತು");
+}
+
+#[test]
 fn type_shows_kannada_words_for_english_letters() {
     let tmp = tempfile::tempdir().unwrap();
     let run = kannadi(&["type", "-n", "2", "kannada", "kannda"], tmp.path());

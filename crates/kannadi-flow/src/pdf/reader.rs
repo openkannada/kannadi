@@ -9,13 +9,11 @@ use kannadi::legacy::decode_windows_1252;
 use lopdf::content::{Content, Operation};
 use lopdf::{Dictionary, Document, Encoding, Object, Stream};
 
-use crate::convert::Settings;
-
 use super::cmap::CMap;
 use super::encoding::{differences, glyph_codes};
 use super::fonts::Fonts;
 use super::widths::Widths;
-use super::{resolve, LIMIT};
+use super::{resolve, FontLayout, LIMIT};
 
 /// Forms may draw other forms; deeper nesting is taken as a loop.
 const MAX_FORM_DEPTH: usize = 8;
@@ -52,6 +50,9 @@ pub type Line = Vec<Piece>;
 /// A page's text, and how many strings were drawn in fonts the page does not define.
 pub struct Page {
     pub lines: Vec<Line>,
+    /// For each line, the baseline on the page and the font size where its first
+    /// string starts; `None` for a line with no string.
+    pub starts: Vec<Option<(f32, f32)>>,
     pub lost: usize,
 }
 
@@ -60,7 +61,7 @@ pub fn read_page(
     doc: &Document,
     page: lopdf::ObjectId,
     fonts: &mut Fonts,
-    settings: &Settings,
+    layout: FontLayout,
     limit: usize,
 ) -> Result<Page> {
     let content = doc
@@ -76,7 +77,7 @@ pub fn read_page(
     let mut reader = PageReader {
         doc,
         fonts,
-        settings,
+        layout,
         page_fonts: HashMap::new(),
         forms: HashMap::new(),
         lines: vec![Vec::new()],
@@ -84,6 +85,7 @@ pub fn read_page(
         current: None,
         last_string: None,
         saved: Vec::new(),
+        starts: HashMap::new(),
         lost: 0,
         operations_left: MAX_OPERATIONS,
         marked: Vec::new(),
@@ -92,8 +94,12 @@ pub fn read_page(
     };
     let content = Content::decode(&content).context("reading the page's content")?;
     reader.walk(&content.operations, &resources, 0)?;
+    let starts = (0..reader.lines.len())
+        .map(|i| reader.starts.get(&i).copied())
+        .collect();
     Ok(Page {
         lines: reader.lines,
+        starts,
         lost: reader.lost,
     })
 }
@@ -321,7 +327,7 @@ impl Pen {
 struct PageReader<'d, 'f> {
     doc: &'d Document,
     fonts: &'f mut Fonts,
-    settings: &'f Settings,
+    layout: FontLayout<'f>,
     /// By the address of the font's dictionary, since forms may reuse a name.
     page_fonts: HashMap<usize, PageFont<'d>>,
     /// Decoded forms by the address of their stream; `None` for a stream that is
@@ -334,6 +340,8 @@ struct PageReader<'d, 'f> {
     last_string: Option<(usize, Vec<u8>, f32, f32)>,
     /// Fonts, sizes, leadings and transformations saved by `q`, restored by `Q`.
     saved: Vec<(Option<&'d Dictionary>, f32, f32, Matrix)>,
+    /// By line: the baseline and font size of the line's first string.
+    starts: HashMap<usize, (f32, f32)>,
     lost: usize,
     operations_left: usize,
     /// Open marked-content sequences, each true if it began an `/ActualText`
@@ -551,14 +559,14 @@ impl<'d> PageReader<'d, '_> {
 
     fn page_font(&mut self, dict: &'d Dictionary) -> &PageFont<'d> {
         let key = std::ptr::from_ref(dict) as usize;
-        let (doc, settings) = (self.doc, self.settings);
+        let (doc, layout) = (self.doc, self.layout);
         let fonts = &mut *self.fonts;
         self.page_fonts.entry(key).or_insert_with(|| {
             let simple = dict
                 .get(b"Subtype")
                 .and_then(Object::as_name)
                 .is_ok_and(|s| s != b"Type0");
-            let index = fonts.index(doc, dict, settings);
+            let index = fonts.index(doc, dict, layout);
             let named = fonts.is_named_legacy(index);
             let raw_codes = simple && named;
             let encoding = dict.get_font_encoding_with_limit(doc, LIMIT).ok();
@@ -656,6 +664,10 @@ impl<'d> PageReader<'d, '_> {
     fn push(&mut self, piece: Piece, font: usize) {
         if matches!(piece, Piece::Space) {
             self.fonts.add_text(font, " ", Some(" "));
+        } else {
+            let (_, y, size) = self.pen.page_point();
+            let line = self.lines.len().saturating_sub(1);
+            self.starts.entry(line).or_insert((y, size));
         }
         if let Some(line) = self.lines.last_mut() {
             line.push(piece);

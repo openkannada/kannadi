@@ -7,6 +7,11 @@
 #![warn(missing_docs)]
 
 mod fix;
+#[cfg(feature = "pdf")]
+mod pdf;
+
+#[cfg(feature = "pdf")]
+pub use pdf::read_pdf;
 
 use kannadi::legacy;
 use kannadi::Scheme;
@@ -399,10 +404,10 @@ pub fn decode_windows_1252(bytes: &[u8]) -> String {
     legacy::decode_windows_1252(bytes)
 }
 
-/// The text of a Word 97 to 2003 `.doc` or RTF file, from [`read_word`], as
-/// segments in reading order: 1 line per paragraph, an empty line between
-/// stories, and `\n` between lines. A segment is legacy glyph codes to convert
-/// in its layout, or text to keep as it is.
+/// The text of a Word 97 to 2003 `.doc` or RTF file, from [`read_word`], or of a
+/// PDF file, from `readPdf` with the `pdf` feature, as segments in reading order
+/// with `\n` between lines. A segment is legacy glyph codes to convert in its
+/// layout, or text to keep as it is.
 #[wasm_bindgen]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct WordText {
@@ -452,6 +457,19 @@ impl WordText {
             }
         }
     }
+
+    fn push_part(&mut self, part: &kannadi_flow::Part) {
+        match part {
+            kannadi_flow::Part::Legacy {
+                codes,
+                layout,
+                kannada_digits,
+            } => self.push(codes, Some(*layout), *kannada_digits),
+            kannadi_flow::Part::Text(text) | kannadi_flow::Part::NoTable { text, .. } => {
+                self.push(text, None, false)
+            }
+        }
+    }
 }
 
 impl From<&kannadi_flow::Document> for WordText {
@@ -461,18 +479,7 @@ impl From<&kannadi_flow::Document> for WordText {
             if i > 0 {
                 out.push("\n", None, false);
             }
-            for part in line {
-                match part {
-                    kannadi_flow::Part::Legacy {
-                        codes,
-                        layout,
-                        kannada_digits,
-                    } => out.push(codes, Some(*layout), *kannada_digits),
-                    kannadi_flow::Part::Text(text) | kannadi_flow::Part::NoTable { text, .. } => {
-                        out.push(text, None, false)
-                    }
-                }
-            }
+            line.iter().for_each(|part| out.push_part(part));
         }
         out
     }

@@ -16,6 +16,8 @@ cargo clippy --all-targets -- -D warnings
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
 cargo +1.75 check -p kannadi --lib                      # minimum supported Rust
 web/build.sh && node web/test/smoke.mjs                 # WebAssembly build and editor page
+cargo test -p kannadi-wasm --features pdf                # readPdf
+crates/kannadi-wasm/pdf.sh && node crates/kannadi-wasm/test/pdf.mjs  # readPdf in WebAssembly
 crates/kannadi-typing-wasm/build.sh && node crates/kannadi-typing-wasm/test/smoke.mjs  # typing engine in WebAssembly
 cargo test -p kannadi-search --features tantivy          # search analyzer, Tantivy, recall checks
 cargo run --release -p kannadi-typing --features train --bin kannadi-typing-train -- \
@@ -71,18 +73,21 @@ crates/kannadi-cli/   the `kannadi` binary: batch conversion of files and folder
   src/txt.rs          plain text files
   src/html/           HTML: a small tokenizer, CSS font rules, character references
   src/docx/           DOCX: styles, and paragraphs, runs and text found by position
-  src/pdf/            PDF text: a page reader, font judging, widths, ToUnicode
-                      maps and Differences lists
+  src/pdf.rs          writes text read by kannadi-flow's PDF reader, converting
+                      legacy runs, with pages apart by a form feed
   src/flow_writer.rs  writes text read by kannadi-flow, converting runs in legacy fonts
   src/flow_props.rs   property tests: DOC and RTF runs read back as written
   fuzz/               cargo fuzz targets for the DOC and RTF readers (nightly)
-crates/kannadi-flow/  DOC and RTF files read for their text, for the CLI and kannadi-wasm
+crates/kannadi-flow/  DOC, RTF and PDF files read for their text, for the CLI and kannadi-wasm
   src/lib.rs          stories, paragraphs and runs; reading a file by its first bytes
   src/lines.rs        runs sorted into output lines of legacy glyph codes and kept text
   src/doc/            Word 97 to 2003 DOC ([MS-DOC]): FIB, piece table, property
                       pages, stylesheet, font table; build.rs writes test files
                       (the `test-files` feature)
   src/rtf.rs          RTF: tokenizer, groups, font table, destinations
+  src/pdf/            PDF (the `pdf` feature, with lopdf): a page reader, font
+                      judging, widths, ToUnicode maps and Differences lists;
+                      lines of parts, and where paragraphs start
 crates/kannadi-typing/  typing Kannada in English letters: ranked words, learning from picks
   src/units.rs        Kannada words as sound units (the inherent a is a unit)
   src/roman.rs        the Latin letters the model reads, and letter chunks
@@ -111,7 +116,9 @@ crates/kannadi-search/  search analysis: tokens a word matches in all its spelli
   examples/postgres/  setup.sql, demo.sql, kannada.rules
 crates/kannadi-typing-wasm/  wasm-bindgen bindings for the typing engine; build.sh,
                       test/smoke.mjs (checks and per-keystroke timing)
-crates/kannadi-wasm/  wasm-bindgen bindings for the page; offsets in UTF-16 code units
+crates/kannadi-wasm/  wasm-bindgen bindings for the page; offsets in UTF-16 code units;
+                      readPdf behind the `pdf` feature, which adds about 1.4 MB
+  test/pdf.mjs        checks readPdf in a build with the `pdf` feature
 web/
   src/                the static editor page: HTML, CSS, fonts (OFL), JavaScript
     js/main.js        wires the page: toolbar, files, paste, shortcuts, autosave

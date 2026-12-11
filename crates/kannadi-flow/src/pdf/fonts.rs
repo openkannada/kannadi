@@ -9,11 +9,9 @@ use kannadi::legacy::{
 };
 use lopdf::{Dictionary, Document, Object};
 
-use crate::convert::Settings;
-
 use super::cmap::CMap;
 use super::widths::Widths;
-use super::{resolve, LIMIT};
+use super::{resolve, FontLayout, LIMIT};
 
 pub const RENUMBERED: &str = "named as a legacy font, but its glyph codes do not follow the \
      layout and its character map does not help; the PDF maker may have renumbered them";
@@ -83,14 +81,14 @@ pub struct Fonts {
 }
 
 impl Fonts {
-    pub fn index(&mut self, doc: &Document, dict: &Dictionary, settings: &Settings) -> usize {
+    pub fn index(&mut self, doc: &Document, dict: &Dictionary, layout: FontLayout) -> usize {
         let key = font_key(doc, dict);
         if let Some(&i) = self.by_key.get(&key) {
             return i;
         }
         let name = key.0.clone();
         let plain = plain_name(&name);
-        let named = settings.fonts.layout(plain);
+        let named = layout(plain);
         let custom_codes = dict.get(b"ToUnicode").is_err() && has_differences(doc, dict);
         self.fonts.push(Font {
             named,
@@ -198,7 +196,7 @@ impl Fonts {
         }
     }
 
-    pub fn skipped(&self) -> impl Iterator<Item = (&str, &str)> {
+    pub fn skipped(&self) -> impl Iterator<Item = (&str, &'static str)> {
         self.fonts.iter().filter_map(|f| match f.verdict {
             Verdict::Unreadable(reason) => Some((f.name.as_str(), reason)),
             _ => None,

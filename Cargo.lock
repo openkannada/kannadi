@@ -842,6 +842,7 @@ dependencies = [
  "anyhow",
  "cfb",
  "kannadi",
+ "lopdf",
 ]
 
 [[package]]
@@ -878,6 +879,7 @@ version = "0.2.0"
 dependencies = [
  "kannadi",
  "kannadi-flow",
+ "lopdf",
  "wasm-bindgen",
 ]
 

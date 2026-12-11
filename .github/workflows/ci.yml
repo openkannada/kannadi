@@ -105,6 +105,7 @@ jobs:
           components: clippy
       - uses: Swatinem/rust-cache@v2
       - run: cargo clippy -p kannadi-wasm --locked --target wasm32-unknown-unknown
+      - run: cargo clippy -p kannadi-wasm --features pdf --locked --target wasm32-unknown-unknown
       - id: wasm-bindgen
         run: echo "version=$(web/wasm-bindgen-version.sh)" >> "$GITHUB_OUTPUT"
       - uses: taiki-e/install-action@v2
@@ -116,6 +117,9 @@ jobs:
       - run: web/build.sh
       - run: node web/test/smoke.mjs
       - run: node --test web/test/units.mjs
+      - run: cargo test -p kannadi-wasm --features pdf --locked
+      - run: crates/kannadi-wasm/pdf.sh
+      - run: node crates/kannadi-wasm/test/pdf.mjs
       - uses: actions/upload-artifact@v7
         with:
           name: converter-page
