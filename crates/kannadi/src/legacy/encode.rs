@@ -4,7 +4,7 @@ use std::sync::OnceLock;
 
 use unicode_normalization::UnicodeNormalization;
 
-use crate::akshara::{aksharas, Akshara, AksharaKind};
+use crate::akshara::{aksharas, Akshara, AksharaKind, AA_YA};
 use crate::chars::{class, is_consonant, Class, VIRAMA, ZWJ, ZWNJ};
 use crate::numerals::to_ascii_digit;
 
@@ -101,6 +101,18 @@ fn encode_with(text: &str, glyphs: &'static Glyphs) -> Encoding {
                     writer.consonant(&part);
                 }
             }
+            None if writer.vowel_with_subscripts(&chars) => {}
+            // A layout with no glyph for the subscript gets ಆ, a visible virama and ಯ.
+            None if akshara.text.starts_with(AA_YA) => {
+                chars[..2].iter().for_each(|&c| writer.single(c));
+                match Parts::of(&chars[2..], explicit_virama) {
+                    Some(parts) => parts
+                        .split_at_missing_subscript(writer.glyphs)
+                        .iter()
+                        .for_each(|part| writer.consonant(part)),
+                    None => chars[2..].iter().for_each(|&c| writer.single(c)),
+                }
+            }
             None => chars.iter().for_each(|&c| writer.single(c)),
         }
         offset += akshara.text.len();
@@ -128,9 +140,12 @@ fn is_well_formed(akshara: &Akshara) -> bool {
     let mut classes = akshara.text.chars().map(class);
     let marks_fit = match akshara.kind {
         AksharaKind::Other => !classes.any(Class::is_mark),
-        AksharaKind::Vowel => {
-            !classes.any(|c| matches!(c, Class::VowelSign | Class::Virama | Class::Nukta))
-        }
+        AksharaKind::Vowel => !akshara
+            .text
+            .strip_prefix(AA_YA)
+            .unwrap_or(akshara.text)
+            .chars()
+            .any(|c| matches!(class(c), Class::VowelSign | Class::Virama | Class::Nukta)),
         AksharaKind::Consonant => {
             let composed = akshara.text.nfc().map(class);
             composed.filter(|&c| c == Class::VowelSign).count() <= 1
@@ -531,6 +546,45 @@ impl Writer<'_> {
         }
     }
 
+    /// Writes a vowel letter with subscripts and modifiers, such as ಆ್ಯಂ, as the letter
+    /// and the subscript glyphs, which read back as the same text. False, writing
+    /// nothing, for any other akshara or if a subscript has no glyph.
+    fn vowel_with_subscripts(&mut self, chars: &[(usize, char)]) -> bool {
+        let Some((&first, rest)) = chars.split_first() else {
+            return false;
+        };
+        let mods = rest
+            .iter()
+            .position(|&(_, c)| class(c) == Class::Modifier)
+            .unwrap_or(rest.len());
+        let (subscripts, mods) = rest.split_at(mods);
+        let context = Context {
+            consonant: None,
+            signs: &[],
+            after_ottu: false,
+        };
+        let mut keys = Vec::new();
+        for pair in subscripts.chunks(2) {
+            let &[(_, VIRAMA), (_, c)] = pair else {
+                return false;
+            };
+            match self.glyphs.ottus.get(&c).and_then(|o| choose(o, &context)) {
+                Some(key) => keys.push(key),
+                None => return false,
+            }
+        }
+        if class(first.1) != Class::Vowel
+            || keys.is_empty()
+            || mods.iter().any(|&(_, c)| class(c) != Class::Modifier)
+        {
+            return false;
+        }
+        self.single(first);
+        keys.iter().for_each(|key| self.out.push_str(key));
+        mods.iter().for_each(|&c| self.single(c));
+        true
+    }
+
     /// Writes a character outside a consonant akshara.
     fn single(&mut self, (offset, c): (usize, char)) {
         let g = self.glyphs;
@@ -739,6 +793,63 @@ mod tests {
         let on_a_vowel = unicode_to_nudi("ಔ಼");
         assert!(on_a_vowel.unencodable.is_empty(), "{on_a_vowel:?}");
         assert_eq!(on_a_vowel.malformed, vec![0..6]);
+    }
+
+    #[test]
+    fn a_vowel_letter_with_a_subscript_is_written_as_typed_and_round_trips() {
+        assert_eq!(encode("ಆ್ಯ"), [0x44, 0xE5]);
+        for layout in Layout::ALL {
+            for text in ["ಆ್ಯಸಿಡ್", "ಆ್ಯಂಗಲ್"] {
+                let e = from_unicode(text, layout);
+                assert!(e.is_clean(), "{layout} {text}: {e:?}");
+                let back = to_unicode(&e.text, layout, &Options::default());
+                assert!(back.is_clean(), "{layout} {text}: {back:?}");
+                assert_eq!(back.text, text, "{layout}");
+            }
+        }
+        let other = unicode_to_nudi("ಅ್ಯ");
+        assert!(other.unencodable.is_empty(), "{other:?}");
+        assert_eq!(other.malformed, vec![3..6]);
+    }
+
+    #[test]
+    fn aa_ya_with_no_ya_subscript_glyph_is_written_with_a_visible_virama() {
+        let mut glyphs = build(Layout::Nudi);
+        glyphs.ottus.remove(&'ಯ');
+        let e = encode_with("ಆ್ಯ", Box::leak(Box::new(glyphs)));
+        assert!(e.unencodable.is_empty(), "{e:?}");
+        assert_eq!(e.text, "D\u{EF}Ai\u{C0}\u{C4}");
+    }
+
+    #[test]
+    fn a_virama_on_a_vowel_letter_leaves_the_next_consonant_encoded() {
+        for layout in Layout::ALL {
+            for c in ('ಕ'..='ಹ')
+                .chain(['ೞ'])
+                .filter(|&c| from_unicode(&c.to_string(), layout).is_clean())
+            {
+                for text in [format!("ಅ್{c}"), format!("ಆ್{c}ಾ"), format!("ಆ್{c}\u{0C82}")]
+                {
+                    let e = from_unicode(&text, layout);
+                    assert!(
+                        e.unencodable
+                            .iter()
+                            .all(|u| !crate::chars::is_kannada(u.character)),
+                        "{layout} {text}: {e:?}"
+                    );
+                }
+            }
+        }
+        let e = unicode_to_nudi("ಆ್ಯಾ");
+        assert!(e.unencodable.is_empty(), "{e:?}");
+        assert_eq!(e.malformed, vec![3..6]);
+    }
+
+    #[test]
+    fn a_virama_on_a_vowel_letter_with_nothing_after_is_a_stray_mark() {
+        let e = unicode_to_nudi("ಅ್");
+        assert_eq!(e.text, "C\u{EF}");
+        assert_eq!(e.malformed, vec![3..6]);
     }
 
     #[test]

@@ -633,12 +633,13 @@ impl Syllable {
             .filter(|&c| class(c) == Class::VowelSign)
             .count();
         let on_vowel = head.is_some_and(|c| class(c) == Class::Vowel);
+        let aa_ya = head == Some('ಆ') && self.ottus == ['ಯ'];
         let valid = !(self.needs_sign && !self.signed)
             && !(self.nukta && (full_ra || !head.is_some_and(is_consonant)))
             && vowel_signs <= 1
             && !(self.virama && vowel_signs > 0)
             && !repeats_a_modifier(&self.mods)
-            && !(on_vowel && (self.arka || self.signed || !self.ottus.is_empty()));
+            && !(on_vowel && (self.arka || self.signed || !(self.ottus.is_empty() || aa_ya)));
         out.push_str(&self.rejected);
         valid
     }
@@ -1029,6 +1030,13 @@ mod tests {
         assert_eq!(akruti(&[0x79, 0xEA, 0xD2]).malformed.len(), 1);
         assert_eq!(akruti(&[0x79, 0xEA, 0xD2, 0xBD]).malformed.len(), 1);
         assert!(report("Pï").is_clean());
+    }
+
+    #[test]
+    fn aa_with_the_subscript_ya_is_well_formed() {
+        assert_eq!(text(&[0x44, 0xE5, 0xB9, 0x71, 0xEF]), "ಆ್ಯಸಿಡ್");
+        assert_eq!(conv(&[0x43, 0xE5]).malformed.len(), 1);
+        assert_eq!(conv(&[0x44, 0xE5, 0xE5]).malformed.len(), 1);
     }
 
     #[test]
