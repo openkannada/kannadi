@@ -114,9 +114,11 @@ impl Fonts {
         )
     }
 
-    /// The font's ToUnicode map, read once per document.
-    pub fn cmap(&mut self, doc: &Document, dict: &Dictionary) -> Option<Rc<CMap>> {
+    /// The font's ToUnicode map, read once per document. For a 1-byte font named
+    /// as legacy, the code [`CMap::restore_af`] finds is read as AF.
+    pub fn cmap(&mut self, doc: &Document, dict: &Dictionary, legacy: bool) -> Option<Rc<CMap>> {
         let key = std::ptr::from_ref(dict) as usize;
+        let drawn = legacy.then(|| self.widths(doc, dict).drawn());
         self.cmaps
             .entry(key)
             .or_insert_with(|| {
@@ -124,7 +126,11 @@ impl Fonts {
                     .as_stream()
                     .ok()?;
                 let bytes = stream.decompressed_content_with_limit(LIMIT).ok()?;
-                Some(Rc::new(CMap::parse(&bytes))).filter(|m| !m.is_empty())
+                let mut cmap = CMap::parse(&bytes);
+                if let Some(drawn) = drawn {
+                    cmap.restore_af(&drawn);
+                }
+                Some(Rc::new(cmap)).filter(|m| !m.is_empty())
             })
             .clone()
     }
@@ -268,7 +274,14 @@ impl Judgment {
 /// Whether text reads as symbols, as when a font's codes were renumbered from `!`:
 /// at least 1 in 7 of its letters and symbols are symbols that prose, numbers,
 /// web addresses and form blanks rarely use. A run of 1 symbol counts once.
+/// Text whose visible characters are all control codes was renumbered from 1,
+/// since no legacy layout has a glyph below 0x20. Text with only some is not:
+/// Ghostscript 9.24 subsets keep most codes and move a few glyphs below 0x20.
 pub fn looks_renumbered(text: &str) -> bool {
+    let mut visible = text.chars().filter(|c| !c.is_whitespace()).peekable();
+    if visible.peek().is_some() && visible.all(|c| c.is_ascii_control()) {
+        return true;
+    }
     let letters = text.chars().filter(|c| c.is_alphabetic()).count();
     let mut symbols = 0;
     let mut last = None;
@@ -326,11 +339,14 @@ mod tests {
         assert!(looks_renumbered(
             "!\"! #$$ %&%&%& )*+,-*!*.*! /-01&-01& KLMC'KLMC' WXYZQUQV[R\\Q]"
         ));
+        assert!(looks_renumbered("\u{1}\u{2}\u{3}\u{4}\u{5}\t\n"));
         for text in [
             "www.advgen.kar.nic.in 560 001. 16000-400-17200 85/2015-16, 09.07.2015",
             "Sultan & Another Vs. U.P. Public Service Commission (C) No. 2/2024",
             "Name: ______________ Address: ____ Date: ____",
             "Contact info@kar.nic.in for forms #12 and the annexure",
+            "Name:\tRamesh\r\nDistrict:\tHassan\u{C}",
+            "\u{0}¸ÀAeÉ\u{1} 4.00 ¸ÀAeÉ 4.00",
         ] {
             assert!(!looks_renumbered(text), "{text}");
         }
