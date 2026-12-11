@@ -1,4 +1,4 @@
-# Nudi and Baraha ANSI text from Karnataka government web pages (2002), with the expected Unicode.
+# Nudi and Baraha ANSI text from Karnataka government web pages (2002) and 2 budget papers (2011, 2013), with the expected Unicode.
 # Columns: glyph codes (hex, Windows-1252), expected Unicode, source.
 # Each expected line was read against the original and matches it as typed, including the source's own typing errors. Short excerpts, kept for testing.
 A6 C3 6A 50 C9 20 67 C1 64 E5 7A C0 B0 E8 A3 C0 20 55 C1 E6 AB C4 C3 74 20 A5 C0 E6 7A C9 C3 B1 C0 55 C0 BC C0 20 43 A9 FC AA C0 C8 A2 DD 41 69 C0 C4 C4 20 55 C1 E6 AB C4 C3 74	ಪೀರಿಕೆ ರಾಜ್ಯದಲ್ಲಿನ ಗ್ರಾಮೀಣ ಪ್ರದೇಶಗಳ ಅಭಿವೃದ್ದಿಯು ಗ್ರಾಮೀಣ	https://web.archive.org/web/20021218215751/http://www.kar.nic.in:80/rdpr/kan-www/aboutrdpr.html

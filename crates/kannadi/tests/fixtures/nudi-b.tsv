@@ -1,6 +1,7 @@
 # Text in Nudi B-Akshara (NudiB-Akshar), the bilingual Nudi font, with the expected
 # Unicode: the 13th Karnataka Legislative Assembly's member pages, whose PDFs dropped
-# the font's name, and Karnataka budget papers that name it.
+# the font's name, Karnataka budget papers that name it, 2016 Assembly debates and a
+# 2021 district notice.
 # Columns: glyph codes (hex, Windows-1252), expected Unicode, source.
 # Each line is 1 line of the page, with its codes turned back into the original ones
 # through the PDF's Differences list where it was renumbered, and a space where the

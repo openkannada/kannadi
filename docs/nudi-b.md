@@ -48,7 +48,9 @@ Single words often read cleanly in Nudi too, as the 2 layouts share many shapes 
 
 The fixture is [nudi-b.tsv](../crates/kannadi/tests/fixtures/nudi-b.tsv), with the source URL of each line.
 
+88 draws ಊ. The budget papers never use it, so the first table left it out; it shows in 2016 Assembly debates (ಊರಿನ) and a 2021 district notice (ಊಟೋಪಚಾರದ), with the same outline as ಉ at 87 and a longer tail.
+
 ## Limits
 
-- Letters the documents do not use, such as ಊ, ಙ, ಞ as a full letter and the subscripts ಖ, ಝ and ಶ, have no entry. ಊ and ಞ are reported as unencodable; the encoder writes a consonant whose subscript has no glyph as a half form with a visible virama.
+- Letters the documents do not use, such as ಙ, ಞ as a full letter and the subscripts ಖ, ಝ and ಶ, have no entry. ಞ is reported as unencodable; the encoder writes a consonant whose subscript has no glyph as a half form with a visible virama.
 - Budget tables made with PDFMaker for Excel draw some syllables a little off the line, and the PDF reader splits those words across lines, so they read as malformed.
