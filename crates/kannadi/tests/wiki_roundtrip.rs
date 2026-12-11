@@ -1,0 +1,48 @@
+//! Every word of the Kannada Wikipedia test set in `kannadi-search/eval/data` that a
+//! layout writes cleanly reads back unchanged. It is read from the repository at
+//! test time.
+
+use kannadi::legacy::{from_unicode, to_unicode, Layout, Options};
+use kannadi::numerals::to_ascii_digits;
+
+#[test]
+fn clean_encodings_of_wikipedia_words_read_back_unchanged() {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../kannadi-search/eval/data/wiki-docs.tsv"
+    );
+    let source = std::fs::read_to_string(path).expect(path);
+    let words: Vec<String> = source
+        .lines()
+        .skip(1)
+        .filter_map(|row| row.split_once('\t'))
+        .flat_map(|(_, text)| text.split_whitespace())
+        .map(kannadi::normalize)
+        .filter(|w| w.chars().any(kannadi::chars::is_kannada))
+        .collect();
+    assert!(words.len() > 30_000);
+    let options = Options {
+        zero_as_anusvara: false,
+        ..Options::default()
+    };
+    for layout in Layout::ALL {
+        let mut clean = 0;
+        for word in &words {
+            let encoded = from_unicode(word, layout);
+            if !encoded.is_clean() {
+                continue;
+            }
+            clean += 1;
+            let back = to_unicode(&encoded.text, layout, &options).text;
+            assert!(
+                back == *word || back == to_ascii_digits(word),
+                "{layout}: {word:?} reads back as {back:?}"
+            );
+        }
+        assert!(
+            clean * 100 > words.len() * 98,
+            "{layout}: {clean} of {}",
+            words.len()
+        );
+    }
+}

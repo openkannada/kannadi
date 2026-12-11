@@ -4,6 +4,11 @@
 
 ### Fixed
 
+- All layouts: a visible virama typed before a full consonant reads with a ZWNJ after the virama, as in ಗೆಜೆಟ್‌ನ and ಪ್ರಾಜೆಕ್ಟ್‌ಗಳಿಗೆ, so Unicode fonts draw the virama the page shows. It read as a conjunct (ಗೆಜೆಟ್ನ), which fonts stack, and a ರ with a visible virama read as an arkavattu on the next letter. This is the spelling Unicode gives for an explicit virama (section 12.8) and the one Kannada Wikipedia uses 327,530 times. Before a consonant the layout has no subscript glyph for, the visible virama was the only way to type the conjunct, and it still reads as one.
+- All layouts: ರ typed in full with a subscript under it, as in ಕಾರ‍್ಯ, reads as ರ + ZWJ + virama, the Unicode spelling of that form. It read as ರ + virama, which fonts draw as an arkavattu on the subscript letter.
+- The encoder writes both spellings back: virama + ZWNJ before a consonant with a subscript glyph becomes a visible virama and the full consonant, and ರ + ZWJ + virama becomes ರ and the subscript. Both were reported as unencodable. Unicode text in the profile's canonical form now converts to every layout and back unchanged.
+- `aksharas` keeps ರ + ZWJ + virama + consonant in 1 akshara. It split it into 3 segments and the syllable check marked the middle one.
+- `syllable_starts` no longer offers a split between a visible virama and a full consonant after it, where the ZWNJ depends on both sides.
 - Kan-Eng: code 9A reads as ಗಿ, a second code of the glyph at 7B. It read as ಗ, so words such as ಖಾಸಗಿ and ಮಾನಸಿಕವಾಗಿ lost their ಿ with no report. Kan-EngPraja draws the same glyph at both codes. The encoder still writes 7B.
 
 ## 0.2.0 - 2026-12-03

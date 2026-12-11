@@ -360,6 +360,8 @@ struct Writer {
     /// The syllable being read, if `open`; its buffers are reused for the next.
     syllable: Syllable,
     open: bool,
+    /// The open syllable follows one that ended in a visible virama.
+    after_virama: bool,
     scratch: String,
 }
 
@@ -372,6 +374,7 @@ impl Writer {
             malformed: Vec::new(),
             syllable: Syllable::default(),
             open: false,
+            after_virama: false,
             scratch: String::new(),
         }
     }
@@ -403,19 +406,7 @@ impl Writer {
     fn start(&mut self, letter: &str, needs_sign: bool) {
         let after_syllable = self.open;
         self.flush();
-        // A visible virama typed before a consonant the layout could have drawn as a
-        // subscript shows on the page, which Unicode spells virama + ZWNJ (section
-        // 12.8, "Explicit Virama"). Before a consonant with no subscript glyph it is
-        // the only way to type the conjunct, so it reads as one.
-        if after_syllable
-            && self.out.ends_with(VIRAMA)
-            && letter
-                .chars()
-                .next()
-                .is_some_and(|c| self.table.subscripts.contains(&c))
-        {
-            self.out.push(ZWNJ);
-        }
+        self.after_virama = after_syllable && self.out.ends_with(VIRAMA);
         self.syllable.reset(letter, needs_sign);
         self.open = true;
     }
@@ -474,7 +465,17 @@ impl Writer {
     }
 
     fn flush(&mut self) {
+        let after_virama = std::mem::take(&mut self.after_virama);
         if std::mem::take(&mut self.open) {
+            // A visible virama typed before a consonant the layout could have drawn as
+            // a subscript shows on the page, which Unicode spells virama + ZWNJ
+            // (section 12.8, "Explicit Virama"). Before a consonant with no subscript
+            // glyph it is the only way to type the conjunct, so it reads as one. The
+            // consonant is known only now, after any mahaprana stroke.
+            let head = self.syllable.letter.chars().next();
+            if after_virama && head.is_some_and(|c| self.table.subscripts.contains(&c)) {
+                self.out.push(ZWNJ);
+            }
             let start = self.out.len();
             if !self
                 .syllable
@@ -706,6 +707,18 @@ mod tests {
         assert_eq!(
             to_unicode(&shree, Layout::ShreeLipi, &Options::default()).text,
             "ಬುಡ್ಢ"
+        );
+    }
+
+    #[test]
+    fn a_mahaprana_stroke_decides_the_consonant_after_a_visible_virama() {
+        // Kan-Eng draws ಭ as ಬ with a stroke and has no subscript ಭ, so ದ್ಭ is typed
+        // with a visible virama and reads as the conjunct.
+        let kan_eng = from_unicode("ಅದ್ಭುತ", Layout::KanEng);
+        assert!(kan_eng.is_clean(), "{kan_eng:?}");
+        assert_eq!(
+            to_unicode(&kan_eng.text, Layout::KanEng, &Options::default()).text,
+            "ಅದ್ಭುತ"
         );
     }
 

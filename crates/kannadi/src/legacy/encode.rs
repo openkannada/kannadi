@@ -285,8 +285,9 @@ struct Parts {
     mods: Vec<(usize, char)>,
     /// Joiners and nuktas, which the layout has no glyph for.
     other: Vec<(usize, char)>,
-    /// ರ + ZWJ + virama: ರ drawn in full with the next consonant below it.
-    full_ra: bool,
+    /// The offset of the ZWJ in ರ + ZWJ + virama: ರ drawn in full with the next
+    /// consonant below it.
+    full_ra: Option<usize>,
 }
 
 impl Parts {
@@ -320,7 +321,7 @@ impl Parts {
                     && class_at(n + 1) == Some(Class::Virama)
                     && class_at(n + 2) == Some(Class::Consonant) =>
                 {
-                    parts.full_ra = true;
+                    parts.full_ra = Some(i);
                 }
                 _ if c == ZWNJ
                     && n + 1 == chars.len()
@@ -336,7 +337,7 @@ impl Parts {
 impl Parts {
     /// True if the first consonant is ರ written as the arkavattu.
     fn has_arka(&self) -> bool {
-        self.consonants.len() > 1 && self.consonants[0].1 == RA && !self.full_ra
+        self.consonants.len() > 1 && self.consonants[0].1 == RA && self.full_ra.is_none()
     }
 
     /// The akshara as written: whole, or, where the layout has no glyph for a
@@ -355,12 +356,17 @@ impl Parts {
         let mut rest = self;
         let consonants: Vec<(usize, char)> = rest.consonants.drain(..at).collect();
         let virama_at = consonants.last().map_or(0, |&(i, c)| i + c.len_utf8());
-        let first = Parts {
+        let mut first = Parts {
             consonants,
             signs: vec![(virama_at, VIRAMA)],
-            full_ra: std::mem::take(&mut rest.full_ra),
             ..Parts::default()
         };
+        // A ರ left on its own with a visible virama cannot show its subscript, so its
+        // ZWJ is reported.
+        match rest.full_ra.take() {
+            Some(zwj) if first.consonants.len() == 1 => first.other.push((zwj, ZWJ)),
+            zwj => first.full_ra = zwj,
+        }
         let mut parts = vec![first];
         parts.extend(rest.split_at_missing_subscript(glyphs));
         parts
@@ -700,6 +706,14 @@ mod tests {
             &Options::default(),
         );
         assert_eq!(back.text, "ಬುಡ್ಢ");
+    }
+
+    #[test]
+    fn full_ra_with_a_subscript_the_layout_cannot_draw_reports_the_zwj() {
+        // Nudi B-Akshara has no subscript ಶ.
+        let e = from_unicode("ದರ\u{200D}್ಶನ", Layout::NudiB);
+        assert_eq!(e.unencodable.len(), 1, "{e:?}");
+        assert_eq!(e.unencodable[0].character, ZWJ);
     }
 
     #[test]

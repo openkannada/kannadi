@@ -56,7 +56,7 @@ The fixture is [akruti.tsv](../crates/kannadi/tests/fixtures/akruti.tsv): 125 li
 
 ## Limits
 
-- Unicode cannot tell an explicit virama from a conjunct without ZWNJ. ಆರ್ಡಿನೆನ್ಸ್ ಗಳ typed with a visible virama reads back as ಆರ್ಡಿನೆನ್ಸ್ಗಳ.
+- A visible virama typed before a full consonant reads back with a ZWNJ after the virama, as in ಆರ್ಡಿನೆನ್ಸ್‌ಗಳ, so Unicode fonts draw the virama the page shows instead of a conjunct. Before a consonant the layout has no subscript glyph for, the visible virama was the only way to type the conjunct, and it reads as one.
 - The encoder writes the arkavattu after the length mark ೕ; typists of these Acts stored it before. Both read back the same.
 - The encoder writes each subscript on its own; it does not use the glyphs that draw 2 at once.
 - Akruti has no glyphs for ಙ, ಱ, ೞ, ಌ, ೡ, ೄ or ೦. ಝ has only a subscript, and ಞ has no form with ಿ. These are reported as unencodable.
