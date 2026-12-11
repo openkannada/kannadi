@@ -4,7 +4,7 @@ use std::sync::OnceLock;
 
 use unicode_normalization::{is_nfc_quick, IsNormalized, UnicodeNormalization};
 
-use crate::chars::{class, is_consonant, Class, ANUSVARA, VIRAMA, ZWJ, ZWNJ};
+use crate::chars::{class, is_consonant, Class, ANUSVARA, NUKTA, VIRAMA, ZWJ, ZWNJ};
 use crate::lookup::Lookup;
 use crate::numerals::to_kannada_digit;
 
@@ -44,7 +44,8 @@ pub struct Unknown {
 /// The result of a conversion.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Conversion {
-    /// The Unicode text. Unknown glyphs are kept as they were.
+    /// The Unicode text. Unknown glyphs are kept as they were, apart from a stray
+    /// mahaprana stroke, which is left out.
     pub text: String,
     /// Glyphs the converter could not place: glyphs with no known meaning, and
     /// known glyphs in a position they cannot take, such as a second arkavattu.
@@ -376,6 +377,12 @@ impl Writer {
             Entry::Letter(letter) => self.start(letter, false),
             Entry::Base(letter) => self.start(letter, true),
             Entry::Ignore => {}
+            // A stroke with no letter to aspirate draws a stray tick, so it is reported and left out.
+            Entry::Aspirate => {
+                if !(self.open && self.syllable.aspirate()) {
+                    self.report(offset, glyphs);
+                }
+            }
             Entry::Literal(l) => {
                 self.flush();
                 self.out.push_str(l);
@@ -409,6 +416,7 @@ impl Writer {
             Entry::Sign(sign) if !sign.is_empty() => self.out.push_str(sign),
             Entry::Mod(m) => self.out.push(*m),
             Entry::Virama => self.out.push(VIRAMA),
+            Entry::Nukta => self.out.push(NUKTA),
             Entry::Ottu(consonants, sign) => {
                 for &c in consonants {
                     self.out.push(VIRAMA);
@@ -513,6 +521,7 @@ struct Syllable {
     virama: bool,
     ottus: Vec<char>,
     arka: bool,
+    nukta: bool,
     mods: String,
     /// Known glyphs that cannot belong here; written after the syllable.
     rejected: String,
@@ -529,6 +538,7 @@ impl Syllable {
         self.virama = false;
         self.ottus.clear();
         self.arka = false;
+        self.nukta = false;
         self.mods.clear();
         self.rejected.clear();
     }
@@ -558,16 +568,15 @@ impl Syllable {
                 self.mods.push(*m);
                 true
             }
-            Entry::Aspirate => self.aspirate(),
+            Entry::Nukta => !std::mem::replace(&mut self.nukta, true),
             _ => false,
         }
     }
 
+    /// Turns the head letter into its aspirate; false if it has none.
     fn aspirate(&mut self) -> bool {
-        let Some(head) = self.letter.chars().next() else {
-            return false;
-        };
-        let Some(aspirated) = aspirated(head) else {
+        let head = self.letter.chars().next();
+        let Some((head, aspirated)) = head.and_then(|h| Some((h, aspirated(h)?))) else {
             return false;
         };
         self.letter
@@ -587,9 +596,14 @@ impl Syllable {
         }
         let cluster = cluster_len(letter);
         s.push_str(&letter[..cluster]);
+        if self.nukta {
+            let at = s.len() - cluster + head.map_or(0, char::len_utf8);
+            s.insert(at, NUKTA);
+        }
         // ರ drawn in full with a subscript under it, which Unicode spells
         // ರ + ZWJ + virama (section 12.8); ರ + virama alone would be the arkavattu.
-        if letter[..cluster] == *"ರ" && !self.ottus.is_empty() && !self.arka {
+        let full_ra = letter[..cluster] == *"ರ" && !self.ottus.is_empty() && !self.arka;
+        if full_ra {
             s.push(ZWJ);
         }
         for &o in &self.ottus {
@@ -620,6 +634,7 @@ impl Syllable {
             .count();
         let on_vowel = head.is_some_and(|c| class(c) == Class::Vowel);
         let valid = !(self.needs_sign && !self.signed)
+            && !(self.nukta && (full_ra || !head.is_some_and(is_consonant)))
             && vowel_signs <= 1
             && !(self.virama && vowel_signs > 0)
             && !repeats_a_modifier(&self.mods)
@@ -877,13 +892,13 @@ mod tests {
 
     #[test]
     fn unknown_glyphs_are_reported_and_kept() {
-        let c = nudi_to_unicode("PÀ\u{F1}", &Options::default());
-        assert_eq!(c.text, "ಕ\u{F1}");
+        let c = nudi_to_unicode("PÀ\u{F5}", &Options::default());
+        assert_eq!(c.text, "ಕ\u{F5}");
         assert_eq!(
             c.unknown,
             [Unknown {
                 offset: 3,
-                glyph: '\u{F1}'
+                glyph: '\u{F5}'
             }]
         );
     }
@@ -934,9 +949,59 @@ mod tests {
         assert_eq!(report("À").unknown.len(), 1);
         assert_eq!(report("PÀðð").unknown.len(), 1);
         assert_eq!(report("Pïï").unknown.len(), 1);
-        let c = report("PsÀ");
-        assert_eq!(c.unknown.len(), 1);
-        assert!(c.text.contains('s'), "{c:?}");
+        let twice = report("PÀóó");
+        assert_eq!(twice.text, "ಕ಼ó");
+        assert_eq!(twice.unknown.len(), 1);
+    }
+
+    #[test]
+    fn a_mahaprana_stroke_with_no_letter_to_aspirate_is_reported_and_left_out() {
+        for (input, text, strokes) in [
+            ("¯ÉÊs¸É£ïì", "ಲೈಸೆನ್ಸ್", &[6][..]),
+            ("MzÀVss¸À", "ಒದಗಿಸ", &[5, 6]),
+            (". s¸ÀºÁAiÀÄPÀ", ". ಸಹಾಯಕ", &[2]),
+            ("PsÀ", "ಕ", &[1]),
+            ("¥ssÀ", "ಫ", &[3]),
+        ] {
+            let c = report(input);
+            assert_eq!(c.text, text, "{input:?}");
+            assert!(c.malformed.is_empty(), "{input:?}: {c:?}");
+            let unknown: Vec<usize> = c.unknown.iter().map(|u| u.offset).collect();
+            assert_eq!(unknown, strokes, "{input:?}");
+        }
+    }
+
+    #[test]
+    fn f3_is_the_nukta_after_the_first_letter() {
+        for (input, text) in [
+            ("J¥sóï.n", "ಎಫ಼್.ಟಿ"),
+            ("¥sóÉÊ£Á", "ಫ಼ೈನಾ"),
+            ("¨sÁó¸À", "ಭ಼ಾಸ"),
+            ("dóÉ", "ಜ಼ೆ"),
+            ("dóÀÌ", "ಜ಼್ಕ"),
+            ("dóÀð", "ರ್ಜ಼"),
+        ] {
+            let c = report(input);
+            assert_eq!(c.text, text, "{input:?}");
+            assert!(c.is_clean(), "{input:?}: {c:?}");
+        }
+        let on_a_vowel = report("Oó");
+        assert_eq!(on_a_vowel.text, "ಔ಼");
+        assert_eq!(on_a_vowel.malformed, vec![0..6]);
+        // A full ರ with a subscript is spelled with a ZWJ, which a nukta cannot follow.
+        let full_ra = report("gÀóÌ");
+        assert_eq!(full_ra.text, "ರ಼\u{200D}್ಕ");
+        assert_eq!(full_ra.malformed, vec![0..15]);
+        let stray = report(" ó");
+        assert_eq!(stray.text, " ಼");
+        assert_eq!(stray.malformed, vec![1..4]);
+    }
+
+    #[test]
+    fn f1_is_the_vowel_sign_rr() {
+        let c = report("PÀñ");
+        assert_eq!(c.text, "ಕೄ");
+        assert!(c.is_clean(), "{c:?}");
     }
 
     #[test]

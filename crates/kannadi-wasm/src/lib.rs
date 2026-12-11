@@ -76,7 +76,8 @@ pub struct Conversion {
 
 #[wasm_bindgen]
 impl Conversion {
-    /// The Unicode text. Unknown glyphs are kept as they were.
+    /// The Unicode text. Unknown glyphs are kept as they were, apart from a stray
+    /// mahaprana stroke, which is left out.
     #[wasm_bindgen(getter)]
     pub fn text(&self) -> String {
         self.text.clone()
@@ -88,8 +89,9 @@ impl Conversion {
         self.unknown.clone()
     }
 
-    /// Offsets in the output text of the same glyphs, which the converter keeps
-    /// as they were. Same order as [`Conversion::unknown`].
+    /// Offsets in the output text of the unknown glyphs the converter kept, in the
+    /// order of [`Conversion::unknown`]. A stray mahaprana stroke is left out of
+    /// the text, so it has no offset here.
     #[wasm_bindgen(getter, js_name = unknownInText)]
     pub fn unknown_in_text(&self) -> Vec<u32> {
         self.unknown_in_text.clone()
@@ -772,6 +774,14 @@ mod tests {
             assert_eq!(units[at as usize], 'õ' as u16);
         }
         assert!(c.unknown_in_text()[0] < c.unknown_in_text()[1]);
+    }
+
+    #[test]
+    fn a_stroke_left_out_of_the_text_has_no_offset_in_it() {
+        let c = nudi_to_unicode("Ps\u{C0} \u{F5}", &NudiOptions::new());
+        assert_eq!(c.text(), "ಕ \u{F5}");
+        assert_eq!(c.unknown(), [1, 4]);
+        assert_eq!(c.unknown_in_text(), [2]);
     }
 
     #[test]

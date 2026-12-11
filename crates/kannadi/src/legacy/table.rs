@@ -19,7 +19,9 @@
 //!   the vowel sign drawn with them.
 //! - `arka`: the arkavattu, ರ್ written before the cluster.
 //! - `mod`: anusvara or visarga.
-//! - `aspirate`: turns ಪ ಬ ಡ ದ into ಫ ಭ ಢ ಧ.
+//! - `aspirate`: turns ಪ ಬ ಡ ದ into ಫ ಭ ಢ ಧ. A stroke with none of them to
+//!   turn draws a stray mark and is left out.
+//! - `nukta`: the nukta, written after the syllable's first letter.
 //! - `ignore`: a spacing glyph with no text.
 //! - `literal`: punctuation, digits and spaces drawn as themselves.
 //!
@@ -50,6 +52,7 @@ pub(super) enum Entry {
     Arka,
     Mod(char),
     Aspirate,
+    Nukta,
     Ignore,
     Literal(String),
 }
@@ -175,6 +178,7 @@ fn parse(source: &str, file: &str) -> Vec<Row> {
             "arka" => Entry::Arka,
             "mod" => Entry::Mod(first.unwrap_or_else(|| panic!("{file}: mod needs a sign"))),
             "aspirate" => Entry::Aspirate,
+            "nukta" => Entry::Nukta,
             "ignore" => Entry::Ignore,
             "literal" => Entry::Literal(value.to_string()),
             other => panic!("{file}: unknown kind {other:?}"),

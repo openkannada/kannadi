@@ -108,9 +108,14 @@ AC C4	letter	ಯಿ
 67 C9 68 C4	letter	ಝೆ
 67 C9 68 C6	letter	ಝೊ
 6A 68 C4	letter	ಝಿ
-# Mahaprana mark: turns ಪ ಬ ಡ ದ into ಫ ಭ ಢ ಧ
+# Mahaprana mark: turns ಪ ಬ ಡ ದ into ಫ ಭ ಢ ಧ. After any other glyph it draws a stray
+# tick: 146 times in 43 of 104 district and state PDFs, mostly before ಸ, as in ಲೈsಸೆನ್ಸ್.
 73	aspirate	
 FC	aspirate		with ಿ
+# Nukta: 2 dots below the letter with no advance, in Nudi 01 k and Nudi 19 e, code F3 in
+# Appendix A of the 2003 Unicode proposal L2/03-068. Typists put it after the letter
+# or its vowel sign: ಐ.ಎಫ಼್.ಟಿ, ಫ಼ೈನಾನ್ಸಿಯಲ್.
+F3	nukta	
 # Vowel signs. C0 is the head stroke for the inherent a.
 C0	sign	
 C1	sign	ಾ
@@ -127,6 +132,8 @@ CB	sign	ೌ
 EF	sign	್
 # Variants found in real documents
 F8	sign	ೃ	after-ottu
+# F1 draws ೃ with a longer tail, as ೄ is drawn; code F1 in L2/03-068.
+F1	sign	ೄ
 # Modifiers
 41	mod	ಂ
 42	mod	ಃ

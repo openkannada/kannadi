@@ -170,12 +170,12 @@ mod tests {
     #[test]
     fn a_nudi_line_in_a_mostly_unicode_file_is_converted() {
         let text = "ಕರ್ನಾಟಕ ಸರ್ಕಾರದ ಸುತ್ತೋಲೆ: ಎಲ್ಲಾ ಶಾಲೆಗಳಲ್ಲಿ ಕನ್ನಡ ಕಡ್ಡಾಯ, 2026\n\
-            PÀ£ÀßqÀ \u{F1}\nನೈರೃತ್ಯ, English\nOffice hours\n";
+            PÀ£ÀßqÀ \u{F5}\nನೈರೃತ್ಯ, English\nOffice hours\n";
         let (out, report) = convert_file(text.as_bytes(), &to_unicode()).unwrap();
         assert_eq!(
             String::from_utf8(out).unwrap(),
             "ಕರ್ನಾಟಕ ಸರ್ಕಾರದ ಸುತ್ತೋಲೆ: ಎಲ್ಲಾ ಶಾಲೆಗಳಲ್ಲಿ ಕನ್ನಡ ಕಡ್ಡಾಯ, 2026\n\
-            ಕನ್ನಡ \u{F1}\nನೈರೃತ್ಯ, English\nOffice hours\n"
+            ಕನ್ನಡ \u{F5}\nನೈರೃತ್ಯ, English\nOffice hours\n"
         );
         let rows: Vec<(&str, Kind)> = report
             .rows
@@ -247,10 +247,10 @@ mod tests {
 
     #[test]
     fn rows_name_the_line_and_show_unicode_context() {
-        let (_, report) = convert_file(b"P\xC0\r\nP\xC0 \xF1", &to_unicode()).unwrap();
+        let (_, report) = convert_file(b"P\xC0\r\nP\xC0 \xF5", &to_unicode()).unwrap();
         assert_eq!(report.rows[0].location, "line 2");
         assert_eq!(report.rows[0].kind, Kind::UnknownGlyph);
-        assert_eq!(report.rows[0].context, "ಕ \u{F1}");
+        assert_eq!(report.rows[0].context, "ಕ \u{F5}");
     }
 
     #[test]
