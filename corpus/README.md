@@ -40,7 +40,7 @@ Lines keep the source's own typing, including its mistakes.
 
 ## How it is used
 
-- `cargo test -p kannadi --test corpus` checks that every line converts to its expected text, and that every line but 103 and 166 encodes back to the bytes that were typed.
+- `cargo test -p kannadi --test corpus` checks that every line converts to its expected text, and that every line but 166 encodes back to the bytes that were typed.
 - `cargo run -p kannadi --example corpus` prints, per status, the lines that convert exactly, the akshara error rate, lines with problems, and lines that encode as typed.
 
 Today, with no verified lines, the figures compare the converter with itself. They become an accuracy measure as lines are verified. When a reader finds an error, the expected text is corrected, the line is marked verified, and the test fails until the converter or its table is fixed.
@@ -60,5 +60,5 @@ To ask for an excerpt to be removed, write to hello@openkannada.org or open an i
   - Glyph D2 is read as subscript ಛ. In ವಿಜ್ಞಾನ it may stand for subscript ಞ (lines 38, 48, 51, 57 and 82 of the check set).
   - The ೂ drawn in ವೊ and ಮೊ look alike (lines 29 and 100).
   - Glyph F5 is unknown (line 3).
-- 2 unchecked lines do not encode back to their typed bytes, because of typing habits: in line 103, ರ್ and ನ್ are typed as syllables of their own, and line 166 has an extra spacing glyph.
+- 1 unchecked line, 166, does not encode back to its typed bytes, because it has an extra spacing glyph. In line 103, ರ್ and ನ್ are typed as syllables of their own with a visible virama; they read as ರ್‌ and ನ್‌ with a ZWNJ and encode back as typed.
 - English typed in a Kannada font, which some pages contain, is left out of the line selection.

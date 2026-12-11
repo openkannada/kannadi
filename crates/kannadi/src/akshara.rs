@@ -5,11 +5,13 @@
 //!
 //! ```text
 //! vowel akshara      = Vowel (VowelSign | Nukta | Modifier)*
-//! consonant akshara  = (Consonant Nukta* Virama ZWJ?)* Consonant Nukta* VowelSign* Modifier*
-//!                    | (Consonant Nukta* Virama ZWJ?)* Consonant Nukta* Virama (ZWNJ | ZWJ)?
+//! consonant akshara  = (Consonant Nukta* ZWJ? Virama ZWJ?)* Consonant Nukta* VowelSign* Modifier*
+//!                    | (Consonant Nukta* ZWJ? Virama ZWJ?)* Consonant Nukta* ZWJ? Virama (ZWNJ | ZWJ)?
 //! ```
 //!
 //! A virama followed by ZWNJ always ends the akshara, so ಡ್‌ಗೆ splits as ಡ್‌ + ಗೆ.
+//! A ZWJ before the virama, as in ರ‍್ಯ (section 12.8 of the Unicode Standard), keeps
+//! the cluster together.
 //! Characters outside the Kannada block become one segment each, together with
 //! any Kannada marks that follow them (for example a dotted circle used to show
 //! a vowel sign in a chart). Concatenating the segments always gives back the
@@ -172,6 +174,9 @@ impl<'a> Iterator for Aksharas<'a> {
 fn consonant_cluster(cur: &mut Cursor<'_>) {
     loop {
         cur.eat_while(|c| c == Class::Nukta);
+        if cur.peek_class() == Some(Class::Zwj) && cur.peek_second_class() == Some(Class::Virama) {
+            cur.bump();
+        }
         if cur.peek_class() != Some(Class::Virama) {
             cur.eat_while(|c| c == Class::VowelSign);
             cur.eat_while(|c| c == Class::Modifier);
@@ -227,6 +232,13 @@ mod tests {
     #[test]
     fn zwj_after_virama_keeps_cluster() {
         assert_eq!(split("ರ್\u{200D}ಕ"), ["ರ್\u{200D}ಕ"]);
+    }
+
+    #[test]
+    fn zwj_before_virama_keeps_cluster() {
+        assert_eq!(split("ಕಾರ\u{200D}್ಯ"), vec!["ಕಾ", "ರ\u{200D}್ಯ"]);
+        assert_eq!(split("ರ\u{200D}್"), vec!["ರ\u{200D}್"]);
+        assert_eq!(split("ರ\u{200D}ಕ"), vec!["ರ", "\u{200D}", "ಕ"]);
     }
 
     #[test]
