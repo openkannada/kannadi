@@ -22,6 +22,8 @@
 # Kannada text, 833 distinct lines in drawing order, was converted, and every unknown
 # glyph and malformed syllable was read against the codes rendered with the embedded
 # glyphs.
+# 9A is a second ಗಿ: its Kan-EngPraja glyph is the same as the one at 7B, and the
+# words it appears in read as ಖಾಸಗಿ, ಮಾನಸಿಕವಾಗಿ and ಅಂಗೀಕೃತ (9A E0).
 # docs/kan-eng.md has the method and results.
 #
 # Codes no document used are left out, and are reported as unknown.
@@ -67,7 +69,6 @@ D7	base	ಳ
 F3	letter	ಖ
 A2	letter	ಜ
 C3	letter	ಯಿ
-9A	letter	ಗ	read
 A5	letter	ಟ
 AE	letter	ಣ
 BE	letter	ಬ
@@ -77,6 +78,7 @@ C6	letter	ಲ
 F8	letter	ಕಿ
 97	letter	ಖಿ
 7B	letter	ಗಿ
+9A	letter	ಗಿ	read
 26	letter	ಚಿ
 A3	letter	ಜಿ
 A6	letter	ಟಿ
