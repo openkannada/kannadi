@@ -11,6 +11,10 @@
 # The preferences match how typists stored these glyphs on 35 Karnataka government
 # pages from 2002, archived by the Internet Archive under kar.nic.in/rdpr/kan-www/
 # and kar.nic.in/finance/bud2002-kan/: 9,047 words, counted per glyph sequence.
+#
+# 8A, named Scaron in the font, draws a dash. Budget papers of 2011 and 2013 and Acts
+# of 2007 and 2012 type it between years and amounts (2011–2012, 14550–26700) and
+# after a clause, so it reads as the en dash U+2013, which Windows-1252 puts at 96.
 # Vowels
 43	letter	ಅ
 44	letter	ಆ
@@ -177,3 +181,4 @@ FD	literal	ಽ
 8B	literal	.
 8C	literal	.
 87	literal	॥
+8A	literal	–
