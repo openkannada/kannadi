@@ -102,6 +102,17 @@ fn encode_with(text: &str, glyphs: &'static Glyphs) -> Encoding {
                 }
             }
             None if writer.vowel_with_subscripts(&chars) => {}
+            // A layout with no glyph for the subscript gets ಆ, a visible virama and ಯ.
+            None if akshara.kind == AksharaKind::Vowel && chars.len() > 2 => {
+                chars[..2].iter().for_each(|&c| writer.single(c));
+                match Parts::of(&chars[2..], explicit_virama) {
+                    Some(parts) => parts
+                        .split_at_missing_subscript(writer.glyphs)
+                        .iter()
+                        .for_each(|part| writer.consonant(part)),
+                    None => chars[2..].iter().for_each(|&c| writer.single(c)),
+                }
+            }
             None => chars.iter().for_each(|&c| writer.single(c)),
         }
         offset += akshara.text.len();
@@ -797,8 +808,38 @@ mod tests {
             }
         }
         let other = unicode_to_nudi("ಅ್ಯ");
-        assert_eq!(other.malformed, vec![0..9]);
-        assert_eq!(nudi_to_unicode(&other.text, &Options::default()).text, "ಅ್ಯ");
+        assert!(other.unencodable.is_empty(), "{other:?}");
+        assert_eq!(other.malformed, vec![3..6]);
+    }
+
+    #[test]
+    fn aa_ya_with_no_ya_subscript_glyph_is_written_with_a_visible_virama() {
+        let mut glyphs = build(Layout::Nudi);
+        glyphs.ottus.remove(&'ಯ');
+        let e = encode_with("ಆ್ಯ", Box::leak(Box::new(glyphs)));
+        assert!(e.unencodable.is_empty(), "{e:?}");
+        assert_eq!(e.text, "D\u{EF}Ai\u{C0}\u{C4}");
+    }
+
+    #[test]
+    fn a_virama_on_a_vowel_letter_leaves_the_next_consonant_encoded() {
+        for layout in Layout::ALL {
+            for c in ('ಕ'..='ಹ').filter(|&c| from_unicode(&c.to_string(), layout).is_clean()) {
+                for text in [format!("ಅ್{c}"), format!("ಆ್{c}ಾ"), format!("ಆ್{c}\u{0C82}")]
+                {
+                    let e = from_unicode(&text, layout);
+                    assert!(
+                        e.unencodable
+                            .iter()
+                            .all(|u| !crate::chars::is_kannada(u.character)),
+                        "{layout} {text}: {e:?}"
+                    );
+                }
+            }
+        }
+        let e = unicode_to_nudi("ಆ್ಯಾ");
+        assert!(e.unencodable.is_empty(), "{e:?}");
+        assert_eq!(e.malformed, vec![3..6]);
     }
 
     #[test]

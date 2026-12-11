@@ -1,6 +1,7 @@
 //! Every word of the Kannada Wikipedia test set in `kannadi-search/eval/data` that a
-//! layout writes cleanly reads back unchanged, and every word Nudi has glyphs for
-//! reads back as the same text. It is read from the repository at test time.
+//! layout writes cleanly reads back unchanged, Nudi writes every Kannada character
+//! in them, and every word Nudi has glyphs for reads back as the same text. It is
+//! read from the repository at test time.
 
 use kannadi::legacy::{from_unicode, to_unicode, Layout, Options};
 use kannadi::numerals::to_ascii_digits;
@@ -61,6 +62,13 @@ fn clean_encodings_of_wikipedia_words_read_back_unchanged() {
 fn every_wikipedia_word_nudi_can_draw_reads_back_unchanged() {
     for word in words() {
         let encoded = from_unicode(&word, Layout::Nudi);
+        assert!(
+            encoded
+                .unencodable
+                .iter()
+                .all(|u| !kannadi::chars::is_kannada(u.character)),
+            "{word:?}: {encoded:?}"
+        );
         let back: String = to_unicode(&encoded.text, Layout::Nudi, &options())
             .text
             .nfc()
