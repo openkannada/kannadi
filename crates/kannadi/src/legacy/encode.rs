@@ -26,8 +26,9 @@ pub struct Encoding {
     /// The glyph codes as Windows-1252 characters, ready to be set in a font with
     /// the layout. Characters that could not be encoded are kept as they were.
     pub text: String,
-    /// Characters with no glyph in the layout, in input order. Joiners and nuktas
-    /// are kept at the end of their akshara.
+    /// Characters with no glyph in the layout, in input order. A nukta on the
+    /// akshara's first letter is kept after that letter's glyphs; joiners and other
+    /// nuktas are kept at the end of their akshara.
     pub unencodable: Vec<Unencodable>,
     /// Byte ranges in the input that are not valid aksharas: a mark with no letter,
     /// 2 vowel signs on 1 consonant, or a sign on a vowel letter. Their glyphs are
@@ -68,8 +69,12 @@ impl Encoding {
 /// assert_eq!(mixed.unencodable[0].character, 'A');
 /// ```
 pub fn from_unicode(text: &str, layout: Layout) -> Encoding {
+    encode_with(text, glyphs(layout))
+}
+
+fn encode_with(text: &str, glyphs: &'static Glyphs) -> Encoding {
     let mut writer = Writer {
-        glyphs: glyphs(layout),
+        glyphs,
         text,
         out: String::with_capacity(text.len()),
         unencodable: Vec::new(),
@@ -123,7 +128,9 @@ fn is_well_formed(akshara: &Akshara) -> bool {
     let mut classes = akshara.text.chars().map(class);
     let marks_fit = match akshara.kind {
         AksharaKind::Other => !classes.any(Class::is_mark),
-        AksharaKind::Vowel => !classes.any(|c| matches!(c, Class::VowelSign | Class::Virama)),
+        AksharaKind::Vowel => {
+            !classes.any(|c| matches!(c, Class::VowelSign | Class::Virama | Class::Nukta))
+        }
         AksharaKind::Consonant => {
             let composed = akshara.text.nfc().map(class);
             composed.filter(|&c| c == Class::VowelSign).count() <= 1
@@ -136,9 +143,9 @@ fn is_well_formed(akshara: &Akshara) -> bool {
 /// take the place of the head stroke, so they go on the base form.
 const LETTER_SIGNS: [char; 3] = ['ಿ', 'ು', 'ೂ'];
 
-/// Signs typists stored after the subscript consonants: ೃ (U+0CC3) and the length
-/// marks ೕ (U+0CD5) and ೖ (U+0CD6).
-const AFTER_SUBSCRIPTS: [char; 3] = ['ೃ', '\u{0CD5}', '\u{0CD6}'];
+/// Signs typists stored after the subscript consonants: ೃ (U+0CC3), ೄ (U+0CC4) and
+/// the length marks ೕ (U+0CD5) and ೖ (U+0CD6).
+const AFTER_SUBSCRIPTS: [char; 4] = ['ೃ', 'ೄ', '\u{0CD5}', '\u{0CD6}'];
 
 const RA: char = 'ರ';
 
@@ -159,6 +166,7 @@ struct Glyphs {
     ottus: HashMap<char, Vec<Choice>>,
     arka: Vec<Choice>,
     aspirate: Vec<Choice>,
+    nukta: Option<String>,
     mods: HashMap<char, String>,
     literals: HashMap<char, String>,
     /// The layout has glyphs for Kannada digits, so ASCII digits would show as
@@ -229,6 +237,9 @@ fn build(layout: Layout) -> Glyphs {
             }
             Entry::Arka => g.arka.push(choice),
             Entry::Aspirate => g.aspirate.push(choice),
+            Entry::Nukta => {
+                g.nukta.get_or_insert(choice.key);
+            }
             Entry::Mod(m) => {
                 g.mods.entry(m).or_insert(choice.key);
             }
@@ -285,7 +296,9 @@ struct Parts {
     /// Vowel sign parts in NFD order, then a final virama.
     signs: Vec<(usize, char)>,
     mods: Vec<(usize, char)>,
-    /// Joiners and nuktas, which the layout has no glyph for.
+    /// A nukta right after a consonant, and the index of that consonant.
+    nukta: Option<((usize, char), usize)>,
+    /// Joiners, and nuktas anywhere else, which the layout has no glyph for.
     other: Vec<(usize, char)>,
     /// The offset of the ZWJ in ರ + ZWJ + virama: ರ drawn in full with the next
     /// consonant below it.
@@ -318,6 +331,12 @@ impl Parts {
                 }
                 Class::VowelSign => parts.signs.extend(c.nfd().map(|p| (i, p))),
                 Class::Modifier => parts.mods.push((i, c)),
+                Class::Nukta
+                    if parts.nukta.is_none()
+                        && n.checked_sub(1).and_then(class_at) == Some(Class::Consonant) =>
+                {
+                    parts.nukta = Some(((i, c), parts.consonants.len() - 1));
+                }
                 _ if c == ZWJ
                     && n == 1
                     && chars[0].1 == RA
@@ -358,10 +377,13 @@ impl Parts {
         let at = arka + 1 + j;
         let mut rest = self;
         let consonants: Vec<(usize, char)> = rest.consonants.drain(..at).collect();
+        let nukta = rest.nukta.take();
+        rest.nukta = nukta.filter(|&(_, k)| k >= at).map(|(n, k)| (n, k - at));
         let virama_at = consonants.last().map_or(0, |&(i, c)| i + c.len_utf8());
         let mut first = Parts {
             consonants,
             signs: vec![(virama_at, VIRAMA)],
+            nukta: nukta.filter(|&(_, k)| k < at),
             ..Parts::default()
         };
         // A ರ left on its own with a visible virama cannot show its subscript, so its
@@ -411,6 +433,15 @@ impl Writer<'_> {
                 0
             }
         };
+        // Only the head's nukta has a place; the reader puts it after the first letter.
+        let mut stray_nukta = None;
+        if let Some(((i, c), k)) = parts.nukta {
+            if k == usize::from(arka) {
+                self.write(self.glyphs.nukta.as_deref(), i, c);
+            } else {
+                stray_nukta = Some((i, c));
+            }
+        }
         let unwritable: Vec<usize> = before[used..]
             .iter()
             .chain(&after)
@@ -446,7 +477,10 @@ impl Writer<'_> {
         for &(i, m) in &parts.mods {
             self.write(self.glyphs.mods.get(&m).map(String::as_str), i, m);
         }
-        for &(i, c) in &parts.other {
+        let mut left: Vec<(usize, char)> =
+            parts.other.iter().chain(&stray_nukta).copied().collect();
+        left.sort_unstable_by_key(|&(i, _)| i);
+        for (i, c) in left {
             self.unencodable(i, c);
         }
     }
@@ -532,6 +566,7 @@ impl Writer<'_> {
                 self.write(keys.as_deref(), offset, c);
             }
             Class::Modifier => self.write(g.mods.get(&c).map(String::as_str), offset, c),
+            Class::Nukta => self.write(g.nukta.as_deref(), offset, c),
             _ => self.write(g.literals.get(&c).map(String::as_str), offset, c),
         }
     }
@@ -552,6 +587,7 @@ impl Writer<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::chars::NUKTA;
     use crate::legacy::{nudi_to_unicode, to_unicode, Options};
 
     fn encode(text: &str) -> Vec<u8> {
@@ -665,15 +701,44 @@ mod tests {
 
     #[test]
     fn unencodable_characters_are_reported_and_kept() {
-        let e = unicode_to_nudi("ಕ A ಌ ಕ಼");
+        let e = unicode_to_nudi("ಕ A ಌ ಕ್ಕ಼");
         let found: Vec<(usize, char)> = e
             .unencodable
             .iter()
             .map(|u| (u.offset, u.character))
             .collect();
-        assert_eq!(found, [(4, 'A'), (6, 'ಌ'), (13, '\u{0CBC}')]);
+        assert_eq!(found, [(4, 'A'), (6, 'ಌ'), (19, '\u{0CBC}')]);
         assert!(e.text.contains('A') && e.text.contains('ಌ'));
         assert!(!unicode_to_nudi("„").is_clean());
+        let offsets: Vec<usize> = unicode_to_nudi("ಕ್ಕ಼಼")
+            .unencodable
+            .iter()
+            .map(|u| u.offset)
+            .collect();
+        assert_eq!(offsets, [9, 12]);
+    }
+
+    #[test]
+    fn the_nukta_goes_after_the_first_letter_and_round_trips() {
+        assert_eq!(encode("ಫ಼್"), [0xA5, 0x73, 0xF3, 0xEF]);
+        assert_eq!(encode("ಕ್ಕೄ").last(), Some(&0xF1));
+        for text in [
+            "ಐ.ಎಫ಼್.ಟಿ",
+            "ಫ಼ೈನಾನ್ಸಿಯಲ್",
+            "ಜ಼ೀರೋ",
+            "ಜ಼ಿ",
+            "ಕಾರ್ಜ಼ು",
+            "ಜ಼್ಞಾ",
+            "ಕೄ",
+            "ಕ್ಕೄ",
+            "ಜ಼್ಕ",
+            "ರ್ಜ಼",
+        ] {
+            roundtrip(text);
+        }
+        let on_a_vowel = unicode_to_nudi("ಔ಼");
+        assert!(on_a_vowel.unencodable.is_empty(), "{on_a_vowel:?}");
+        assert_eq!(on_a_vowel.malformed, vec![0..6]);
     }
 
     #[test]
@@ -898,11 +963,25 @@ mod tests {
         assert!(e.is_clean(), "{e:?}");
         let bytes: Vec<u8> = e.text.chars().filter_map(windows_1252_byte).collect();
         assert_eq!(bytes, [0x91, 0xFD, 0xC6, 0xD0]);
+        for (text, at) in [("ಜ಼್ಶ", 3), ("ಕ್ಶ಼", 9)] {
+            let nukta = from_unicode(text, Layout::NudiB).unencodable;
+            assert_eq!(nukta.len(), 1, "{text}");
+            assert_eq!((nukta[0].offset, nukta[0].character), (at, NUKTA), "{text}");
+        }
         let shree = from_unicode("ಬುಡ್ಢ", Layout::ShreeLipi);
         assert!(shree.is_clean(), "{shree:?}");
         let back = to_unicode(&shree.text, Layout::ShreeLipi, &Options::default());
         assert_eq!(back.text, "ಬುಡ್ಢ");
         assert_eq!(encode("ಕ್ಗ"), [0x50, 0xC0, 0xCE]);
+    }
+
+    #[test]
+    fn a_nukta_stays_with_its_letter_when_a_cluster_is_split() {
+        let mut nudi = build(Layout::Nudi);
+        nudi.subscripts = &['ಕ'];
+        let e = encode_with("ಕ್ಶ಼ಾ", Box::leak(Box::new(nudi)));
+        assert!(e.is_clean(), "{e:?}");
+        assert_eq!(e.text, "Pï±óÁ");
     }
 
     #[test]

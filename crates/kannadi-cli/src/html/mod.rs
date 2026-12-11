@@ -549,7 +549,7 @@ mod tests {
 
     #[test]
     fn reports_name_the_line() {
-        let html = "<p style=\"font-family:Nudi 01 e\">\nPÀ\n\u{F1}</p>";
+        let html = "<p style=\"font-family:Nudi 01 e\">\nPÀ\n\u{F5}</p>";
         let (_, report) = run(html, Direction::ToUnicode(Options::default()));
         assert_eq!(report.rows[0].kind, Kind::UnknownGlyph);
         assert_eq!(report.rows[0].location, "line 3");
@@ -557,7 +557,7 @@ mod tests {
 
     #[test]
     fn a_newline_written_as_a_reference_does_not_move_the_line() {
-        let html = "<p><font face=\"Nudi 01 e\">PÀ&#10;Á</font></p>\n<p><font face=\"Nudi 01 e\">PÀ\u{F1}</font></p>";
+        let html = "<p><font face=\"Nudi 01 e\">PÀ&#10;Á</font></p>\n<p><font face=\"Nudi 01 e\">PÀ\u{F5}</font></p>";
         let (_, report) = run(html, Direction::ToUnicode(Options::default()));
         let rows: Vec<(&str, Kind)> = report
             .rows

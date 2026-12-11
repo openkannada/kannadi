@@ -204,12 +204,12 @@ mod tests {
             },
             Run {
                 font: Some(1),
-                text: "\u{F1}".into(),
+                text: "\u{F5}".into(),
             },
         ]];
         d.stories.push(notes);
         let (text, report) = run(&d);
-        assert_eq!(text, "English\nಕ ಾ\n\n\u{F1}\n");
+        assert_eq!(text, "English\nಕ ಾ\n\n\u{F5}\n");
         let rows: Vec<(&str, Kind)> = report
             .rows
             .iter()

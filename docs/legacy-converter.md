@@ -50,7 +50,7 @@ Each font family is 1 data file, such as `fonts/nudi.toml`. It lists:
 
 ### Decode and tokenize
 
-Each input character is mapped to its glyph code, then matched against the longest glyph sequence in the table. Unknown codes become `Unknown(code)` tokens and appear in the report. They are never dropped.
+Each input character is mapped to its glyph code, then matched against the longest glyph sequence in the table. Unknown codes become `Unknown(code)` tokens and appear in the report. They are never dropped, with 1 exception: a mahaprana stroke with no ಪ ಬ ಡ ದ to turn is reported in the same way but left out of the text, because on the page it draws only a stray tick beside the letter.
 
 ### Group and reorder
 
@@ -73,7 +73,7 @@ Every conversion returns the text with a report: characters converted, unknown g
 Offices that still print with legacy fonts need this direction. The text is split into aksharas, glyphs are chosen for each from the font table, and they are written in storage order:
 
 ```text
-consonant shape [mahaprana] [head stroke] vowel sign parts, ottus, ೃ ೕ ೖ, arkavattu, ಂ ಃ
+consonant shape [mahaprana] [head stroke] [nukta] vowel sign parts, ottus, ೃ ೄ ೕ ೖ, arkavattu, ಂ ಃ
 ```
 
 The consonant shape is a letter glyph that already carries the sign (ಕಿ, ಮೆ) when the table has one. For no sign, ಿ, ು and ೂ, the shape is the letter form without a head stroke (ಜ, ಲ, ಟ) when the table has one, or else the base plus the head stroke. Other signs replace the head stroke, so they go on the base form. Where a font can draw something 2 ways, a fourth column in the table says when to prefer each glyph. The order and preferences were counted from 9,047 words typed on 35 Karnataka government pages from 2002, archived by the Internet Archive under `kar.nic.in/rdpr/kan-www/` and `kar.nic.in/finance/bud2002-kan/`. On those words, 9,029 encode to the exact bytes that were typed.

@@ -37,7 +37,8 @@ fn scheme(name: &str) -> PyResult<Scheme> {
 /// The result of `to_unicode`.
 #[pyclass(frozen, get_all, module = "kannadi")]
 struct Conversion {
-    /// The Unicode text. Unknown glyphs are kept as they were.
+    /// The Unicode text. Unknown glyphs are kept as they were, apart from a stray
+    /// mahaprana stroke, which is left out.
     text: String,
     /// `(index, glyph)` for each glyph that could not be placed; the index is in the input.
     unknown: Vec<(usize, char)>,

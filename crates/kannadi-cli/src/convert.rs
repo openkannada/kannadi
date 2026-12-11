@@ -345,8 +345,8 @@ mod tests {
 
     #[test]
     fn to_unicode_lists_issues_in_line_order() {
-        let c = convert("PÀ Á\nPÀ\u{F1}\r\nÁ", Layout::Nudi, &to_unicode_settings());
-        assert_eq!(c.text, "ಕ ಾ\nಕ\u{F1}\r\nಾ");
+        let c = convert("PÀ Á\nPÀ\u{F5}\r\nÁ", Layout::Nudi, &to_unicode_settings());
+        assert_eq!(c.text, "ಕ ಾ\nಕ\u{F5}\r\nಾ");
         let found: Vec<(usize, Kind)> = c.issues.iter().map(|i| (i.line, i.kind)).collect();
         assert_eq!(
             found,
@@ -356,8 +356,8 @@ mod tests {
                 (3, Kind::Malformed)
             ]
         );
-        assert_eq!(c.issues[1].detail, "glyph F1");
-        assert_eq!(c.issues[1].context, "ಕ\u{F1}");
+        assert_eq!(c.issues[1].detail, "glyph F5");
+        assert_eq!(c.issues[1].context, "ಕ\u{F5}");
     }
 
     #[test]
@@ -384,7 +384,7 @@ mod tests {
     #[test]
     fn rows_from_the_output_follow_the_unknown_glyphs_of_their_line_in_position_order() {
         // ರೃ, then a stray ಾ, then an unknown glyph, then ರ್ಋ.
-        let c = convert("gÀÈ Á \u{F1} IÄð", Layout::Nudi, &to_unicode_settings());
+        let c = convert("gÀÈ Á \u{F5} IÄð", Layout::Nudi, &to_unicode_settings());
         let kinds: Vec<(Kind, &str)> = c
             .issues
             .iter()
@@ -393,7 +393,7 @@ mod tests {
         assert_eq!(
             kinds,
             [
-                (Kind::UnknownGlyph, "glyph F1"),
+                (Kind::UnknownGlyph, "glyph F5"),
                 (Kind::LikelyTypo, "ಋ for ರೃ (ra-vocalic-r)"),
                 (Kind::Malformed, "ಾ"),
                 (Kind::Malformed, "ರ್ಋ"),
@@ -405,7 +405,7 @@ mod tests {
     #[test]
     fn rows_keep_line_order_across_crlf_lines() {
         let c = convert(
-            "Á \u{F1}\r\ngÀÈ\r\n\u{F1}",
+            "Á \u{F5}\r\ngÀÈ\r\n\u{F5}",
             Layout::Nudi,
             &to_unicode_settings(),
         );

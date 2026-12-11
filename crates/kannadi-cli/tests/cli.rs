@@ -19,7 +19,7 @@ fn converts_a_folder_and_reports_problems() {
         [0x50, 0xC0, 0xA3, 0xC0, 0xDF, 0x71, 0xC0],
     )
     .unwrap();
-    std::fs::write(docs.join("broken.txt"), [0x50, 0xC0, 0xF1]).unwrap();
+    std::fs::write(docs.join("broken.txt"), [0x50, 0xC0, 0xF5]).unwrap();
 
     let run = kannadi(&["to-unicode", "docs", "--out", "out"], tmp.path());
     assert_eq!(run.status.code(), Some(0), "{run:?}");
@@ -31,7 +31,7 @@ fn converts_a_folder_and_reports_problems() {
     assert!(!out.join("clean.txt.report.tsv").exists());
     let report = std::fs::read_to_string(out.join("broken.txt.report.tsv")).unwrap();
     assert!(
-        report.contains("line 1\tunknown glyph\tglyph F1"),
+        report.contains("line 1\tunknown glyph\tglyph F5"),
         "{report}"
     );
     assert!(String::from_utf8_lossy(&run.stderr).contains("1 with issues"));
@@ -96,7 +96,7 @@ fn errors_exit_with_2() {
 fn a_clean_rerun_removes_the_old_report() {
     let tmp = tempfile::tempdir().unwrap();
     let file = tmp.path().join("a.txt");
-    std::fs::write(&file, [0x50, 0xC0, 0xF1]).unwrap();
+    std::fs::write(&file, [0x50, 0xC0, 0xF5]).unwrap();
     kannadi(&["to-unicode", "a.txt", "--out", "out"], tmp.path());
     let report = tmp.path().join("out/a.txt.report.tsv");
     assert!(report.exists());
@@ -149,8 +149,8 @@ fn unicode_text_files_pass_strict_untouched() {
 #[test]
 fn a_long_line_full_of_problems_gives_short_rows() {
     let tmp = tempfile::tempdir().unwrap();
-    // Nudi ಕ followed by F1, which no Nudi glyph uses.
-    std::fs::write(tmp.path().join("u.txt"), "P\u{C0}\u{F1} ".repeat(5_000)).unwrap();
+    // Nudi ಕ followed by F5, which no Nudi glyph uses.
+    std::fs::write(tmp.path().join("u.txt"), "P\u{C0}\u{F5} ".repeat(5_000)).unwrap();
     let run = kannadi(&["to-unicode", "u.txt", "--out", "out"], tmp.path());
     assert_eq!(run.status.code(), Some(0), "{run:?}");
     let report = std::fs::read_to_string(tmp.path().join("out/u.txt.report.tsv")).unwrap();

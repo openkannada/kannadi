@@ -370,7 +370,7 @@ mod tests {
         let (_, report) = run(&docx(&text_box("P", "P"), None), to_unicode());
         assert_eq!(report.rows.len(), 1, "{:?}", report.rows);
         assert_eq!(report.rows[0].location, "word/document.xml, paragraph 2");
-        let (_, report) = run(&docx(&text_box("PÀ", "PÀ\u{F1}"), None), to_unicode());
+        let (_, report) = run(&docx(&text_box("PÀ", "PÀ\u{F5}"), None), to_unicode());
         assert_eq!(report.rows.len(), 1, "{:?}", report.rows);
         assert_eq!(report.rows[0].kind, Kind::UnknownGlyph);
     }
@@ -389,7 +389,7 @@ mod tests {
         let body = format!(
             "<w:p><mc:AlternateContent><mc:Choice>{}</mc:Choice><mc:Fallback>{}</mc:Fallback></mc:AlternateContent></w:p>",
             branch("PÀ"),
-            branch("PÀ\u{F1}")
+            branch("PÀ\u{F5}")
         );
         let (xml, report) = run(&docx(&body, None), to_unicode());
         assert_eq!(xml.matches(">ಕ").count(), 2, "{xml}");
@@ -397,8 +397,8 @@ mod tests {
         assert_eq!(report.rows[0].kind, Kind::UnknownGlyph);
         let same = format!(
             "<w:p><mc:AlternateContent><mc:Choice>{}</mc:Choice><mc:Fallback>{}</mc:Fallback></mc:AlternateContent></w:p>",
-            branch("PÀ\u{F1}"),
-            branch("PÀ\u{F1}")
+            branch("PÀ\u{F5}"),
+            branch("PÀ\u{F5}")
         );
         let (_, report) = run(&docx(&same, None), to_unicode());
         assert_eq!(report.rows.len(), 1, "{:?}", report.rows);
