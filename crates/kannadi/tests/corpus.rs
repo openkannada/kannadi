@@ -54,13 +54,12 @@ fn every_line_converts_to_its_expected_text() {
     }
 }
 
-/// Lines 103 and 166 keep typing habits the encoder does not copy: a dead
-/// consonant typed as its own syllable, and an extra spacing glyph.
+/// Line 166 keeps a typing habit the encoder does not copy: an extra spacing glyph.
 #[test]
 fn lines_encode_back_as_typed() {
     for line in corpus() {
         let typed = unicode_to_nudi(&line.unicode).text == line.legacy;
-        let habit = matches!(line.id.as_str(), "103" | "166");
+        let habit = line.id == "166";
         assert_eq!(typed, !habit, "line {} ({})", line.id, line.status);
     }
 }

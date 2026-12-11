@@ -112,6 +112,34 @@ pub(super) fn draws_latin(layout: Layout) -> bool {
     latin[layout as usize]
 }
 
+/// Consonants `layout` draws as a subscript with a glyph of their own, in any
+/// context. A subscript with only conditional glyphs, such as one written after
+/// another subscript, may have none to write, so it does not count. Reading and
+/// writing must agree on this set for the joiners after a visible virama to round trip.
+pub(super) fn subscripts(layout: Layout) -> &'static [char] {
+    static SUBSCRIPTS: OnceLock<Vec<Vec<char>>> = OnceLock::new();
+    let all = SUBSCRIPTS.get_or_init(|| {
+        Layout::ALL
+            .iter()
+            .map(|&l| {
+                rows(l)
+                    .into_iter()
+                    .filter_map(|row| match (row.entry, row.prefer) {
+                        (Entry::Ottu(consonants, None), Prefer::Otherwise) => {
+                            match consonants[..] {
+                                [c] => Some(c),
+                                _ => None,
+                            }
+                        }
+                        _ => None,
+                    })
+                    .collect()
+            })
+            .collect()
+    });
+    &all[layout as usize]
+}
+
 /// The rows of a layout's table in table order.
 pub(super) fn rows(layout: Layout) -> Vec<Row> {
     parse(contents(layout), file_name(layout))

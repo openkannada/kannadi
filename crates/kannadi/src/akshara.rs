@@ -5,11 +5,14 @@
 //!
 //! ```text
 //! vowel akshara      = Vowel (VowelSign | Nukta | Modifier)*
-//! consonant akshara  = (Consonant Nukta* Virama ZWJ?)* Consonant Nukta* VowelSign* Modifier*
-//!                    | (Consonant Nukta* Virama ZWJ?)* Consonant Nukta* Virama (ZWNJ | ZWJ)?
+//! cluster part       = Consonant Nukta* Virama ZWJ? | ರ ZWJ Virama ZWJ?
+//! consonant akshara  = cluster part* Consonant Nukta* VowelSign* Modifier*
+//!                    | cluster part* (Consonant Nukta* | ರ ZWJ) Virama (ZWNJ | ZWJ)?
 //! ```
 //!
 //! A virama followed by ZWNJ always ends the akshara, so ಡ್‌ಗೆ splits as ಡ್‌ + ಗೆ.
+//! A ZWJ between ರ and the virama, as in ಕಾರ‍್ಯ (section 12.8 of the Unicode
+//! Standard), keeps the cluster together.
 //! Characters outside the Kannada block become one segment each, together with
 //! any Kannada marks that follow them (for example a dotted circle used to show
 //! a vowel sign in a chart). Concatenating the segments always gives back the
@@ -107,6 +110,7 @@ pub fn count_aksharas(text: &str) -> usize {
 
 struct Cursor<'a> {
     rest: std::iter::Peekable<std::str::CharIndices<'a>>,
+    last: Option<char>,
 }
 
 impl Cursor<'_> {
@@ -115,7 +119,7 @@ impl Cursor<'_> {
     }
 
     fn bump(&mut self) {
-        self.rest.next();
+        self.last = self.rest.next().map(|(_, c)| c);
     }
 
     fn eat_while(&mut self, pred: impl Fn(Class) -> bool) {
@@ -138,6 +142,7 @@ impl<'a> Iterator for Aksharas<'a> {
         let rest = &self.text[self.pos..];
         let mut cur = Cursor {
             rest: rest.char_indices().peekable(),
+            last: None,
         };
         let (_, first) = *cur.rest.peek()?;
         cur.bump();
@@ -172,6 +177,12 @@ impl<'a> Iterator for Aksharas<'a> {
 fn consonant_cluster(cur: &mut Cursor<'_>) {
     loop {
         cur.eat_while(|c| c == Class::Nukta);
+        if cur.last == Some('ರ')
+            && cur.peek_class() == Some(Class::Zwj)
+            && cur.peek_second_class() == Some(Class::Virama)
+        {
+            cur.bump();
+        }
         if cur.peek_class() != Some(Class::Virama) {
             cur.eat_while(|c| c == Class::VowelSign);
             cur.eat_while(|c| c == Class::Modifier);
@@ -227,6 +238,14 @@ mod tests {
     #[test]
     fn zwj_after_virama_keeps_cluster() {
         assert_eq!(split("ರ್\u{200D}ಕ"), ["ರ್\u{200D}ಕ"]);
+    }
+
+    #[test]
+    fn zwj_before_virama_keeps_cluster() {
+        assert_eq!(split("ಕಾರ\u{200D}್ಯ"), vec!["ಕಾ", "ರ\u{200D}್ಯ"]);
+        assert_eq!(split("ರ\u{200D}್"), vec!["ರ\u{200D}್"]);
+        assert_eq!(split("ರ\u{200D}ಕ"), vec!["ರ", "\u{200D}", "ಕ"]);
+        assert_eq!(split("ಕ\u{200D}್ಯ"), vec!["ಕ", "\u{200D}್", "ಯ"]);
     }
 
     #[test]
