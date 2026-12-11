@@ -465,18 +465,22 @@ impl Writer {
             // unless it follows ರ alone, which every layout could have typed as the
             // arkavattu. The consonant is known only now, after any mahaprana
             // stroke, and an arkavattu puts ರ first.
+            let head = self
+                .syllable
+                .letter
+                .chars()
+                .next()
+                .filter(|&c| is_consonant(c));
             let head = if self.syllable.arka {
-                Some('ರ')
+                head.map(|_| 'ರ')
             } else {
-                self.syllable.letter.chars().next()
+                head
             };
             let lone_ra = self
                 .out
                 .strip_suffix("ರ\u{0CCD}")
                 .is_some_and(|rest| !rest.ends_with([VIRAMA, ZWJ]));
-            let explicit = head.is_some_and(|c| {
-                self.table.subscripts.contains(&c) || (lone_ra && is_consonant(c))
-            });
+            let explicit = head.is_some_and(|c| lone_ra || self.table.subscripts.contains(&c));
             if after_virama && explicit {
                 self.out.push(ZWNJ);
             }
@@ -726,6 +730,11 @@ mod tests {
                 );
             }
         }
+        // An arkavattu typed on a vowel letter puts no consonant after the virama.
+        let legacy = decode_windows_1252(&[0x4E, 0xEF, 0x41, 0xEC]);
+        assert!(!to_unicode(&legacy, Layout::ShreeLipi, &Options::default())
+            .text
+            .contains('\u{200C}'));
         // A subscript ರ before the virama is not the arkavattu's ರ.
         let legacy = from_unicode("ಕ್ರ್ಢ", Layout::KanEng).text;
         assert!(!to_unicode(&legacy, Layout::KanEng, &Options::default())
