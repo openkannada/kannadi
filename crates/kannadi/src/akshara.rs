@@ -12,7 +12,8 @@
 //!
 //! A virama followed by ZWNJ always ends the akshara, so ಡ್‌ಗೆ splits as ಡ್‌ + ಗೆ.
 //! ಆ್ಯ, ಆ with the subscript ಯ, spells the English vowel of ಆ್ಯಸಿಡ್ and is 1 akshara,
-//! as fonts draw it. Any other virama on a vowel letter is a segment of its own.
+//! as fonts draw it, unless a vowel sign, nukta, virama or joiner follows. Any other
+//! virama on a vowel letter is a segment of its own.
 //! A ZWJ between ರ and the virama, as in ಕಾರ‍್ಯ (section 12.8 of the Unicode
 //! Standard), keeps the cluster together.
 //! Characters outside the Kannada block become one segment each, together with

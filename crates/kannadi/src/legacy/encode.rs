@@ -103,7 +103,7 @@ fn encode_with(text: &str, glyphs: &'static Glyphs) -> Encoding {
             }
             None if writer.vowel_with_subscripts(&chars) => {}
             // A layout with no glyph for the subscript gets ಆ, a visible virama and ಯ.
-            None if akshara.kind == AksharaKind::Vowel && chars.len() > 2 => {
+            None if akshara.text.starts_with(AA_YA) => {
                 chars[..2].iter().for_each(|&c| writer.single(c));
                 match Parts::of(&chars[2..], explicit_virama) {
                     Some(parts) => parts
@@ -824,7 +824,10 @@ mod tests {
     #[test]
     fn a_virama_on_a_vowel_letter_leaves_the_next_consonant_encoded() {
         for layout in Layout::ALL {
-            for c in ('ಕ'..='ಹ').filter(|&c| from_unicode(&c.to_string(), layout).is_clean()) {
+            for c in ('ಕ'..='ಹ')
+                .chain(['ೞ'])
+                .filter(|&c| from_unicode(&c.to_string(), layout).is_clean())
+            {
                 for text in [format!("ಅ್{c}"), format!("ಆ್{c}ಾ"), format!("ಆ್{c}\u{0C82}")]
                 {
                     let e = from_unicode(&text, layout);
