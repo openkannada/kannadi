@@ -4,11 +4,11 @@ use std::sync::OnceLock;
 
 use unicode_normalization::{is_nfc_quick, IsNormalized, UnicodeNormalization};
 
-use crate::chars::{class, Class, ANUSVARA, VIRAMA};
+use crate::chars::{class, is_consonant, Class, ANUSVARA, VIRAMA, ZWJ, ZWNJ};
 use crate::lookup::Lookup;
 use crate::numerals::to_kannada_digit;
 
-use super::table::{rows, Entry};
+use super::table::{rows, subscripts, Entry};
 use super::{aspirated, is_passthrough, is_unicode_kannada, repeats_a_modifier, Layout};
 
 /// Settings for [`to_unicode`].
@@ -79,7 +79,7 @@ impl Conversion {
 /// ```
 pub fn to_unicode(text: &str, layout: Layout, options: &Options) -> Conversion {
     let table = table(layout);
-    let mut writer = Writer::new(text.len() * 2, &table.joins);
+    let mut writer = Writer::new(text.len() * 2, table);
     decode(text, table, options, &mut writer, |_| true);
     writer.finish()
 }
@@ -205,7 +205,7 @@ type Score = (usize, usize, usize);
 /// passes `bound`.
 fn score(text: &str, layout: Layout, bound: Option<(Score, usize)>) -> Option<Score> {
     let table = table(layout);
-    let mut writer = Writer::new(text.len() * 2, &table.joins);
+    let mut writer = Writer::new(text.len() * 2, table);
     let mut tally = Tally::default();
     let finished = decode(text, table, &Options::default(), &mut writer, |w| {
         bound.map_or(true, |bound| (tally.score(w), layout.index()) < bound)
@@ -244,7 +244,7 @@ impl Tally {
 /// order, always including 0 for text that is not empty. Text split only at
 /// these offsets converts piece by piece the same way as whole, apart from a zero
 /// typed for ಂ at a split. Signs, subscripts and other marks start a piece only at
-/// offset 0.
+/// offset 0, and neither does a consonant right after a visible virama, which may need a ZWNJ.
 ///
 /// ```
 /// use kannadi::legacy::{syllable_starts, Layout};
@@ -252,20 +252,34 @@ impl Tally {
 /// assert_eq!(syllable_starts("PÀ£ÀßqÀ", Layout::Nudi), [0, 3, 9]);
 /// ```
 pub fn syllable_starts(text: &str, layout: Layout) -> Vec<usize> {
-    let table = &table(layout).lookup;
+    let table = table(layout);
     let chars: Vec<(usize, char)> = text.char_indices().collect();
     let mut starts = Vec::new();
+    let mut virama = false;
     let mut i = 0;
     while i < chars.len() {
-        let (starts_here, len) = match table.longest_match(chars[i..].iter().map(|&(_, c)| c)) {
-            Some((entry, len)) => (
-                matches!(entry, Entry::Letter(_) | Entry::Base(_) | Entry::Literal(_)),
-                len,
-            ),
+        let (starts_here, len) = match table
+            .lookup
+            .longest_match(chars[i..].iter().map(|&(_, c)| c))
+        {
+            // A visible virama before this consonant may need a ZWNJ, which only the
+            // whole syllable shows: a mahaprana stroke or an arkavattu comes after it.
+            Some((Entry::Letter(l) | Entry::Base(l), len)) => {
+                let after_virama =
+                    std::mem::take(&mut virama) && l.chars().next().is_some_and(is_consonant);
+                (!after_virama, len)
+            }
+            Some((entry, len)) => {
+                virama |= matches!(entry, Entry::Virama);
+                (matches!(entry, Entry::Literal(_)), len)
+            }
             None => (true, 1),
         };
         if starts_here || i == 0 {
             starts.push(chars[i].0);
+        }
+        if starts_here {
+            virama = false;
         }
         i += len;
     }
@@ -290,6 +304,7 @@ struct Table {
     /// Vowel sign parts and the sign they make together, from rows that key 1 sign
     /// on 2 or more sign glyphs; they join even with other glyphs typed between.
     joins: Vec<(String, String)>,
+    subscripts: &'static [char],
 }
 
 fn table(layout: Layout) -> &'static Table {
@@ -320,30 +335,37 @@ fn build(layout: Layout) -> Table {
             (parts.nfc().collect::<String>() != sign).then_some((parts, sign))
         })
         .collect();
-    Table { lookup, joins }
+    Table {
+        lookup,
+        joins,
+        subscripts: subscripts(layout),
+    }
 }
 
 /// Builds the output and both reports in 1 pass. The output only grows.
 struct Writer {
-    joins: &'static [(String, String)],
+    table: &'static Table,
     out: String,
     unknown: Vec<Unknown>,
     malformed: Vec<Range<usize>>,
     /// The syllable being read, if `open`; its buffers are reused for the next.
     syllable: Syllable,
     open: bool,
+    /// The open syllable follows one that ended in a visible virama.
+    after_virama: bool,
     scratch: String,
 }
 
 impl Writer {
-    fn new(capacity: usize, joins: &'static [(String, String)]) -> Self {
+    fn new(capacity: usize, table: &'static Table) -> Self {
         Writer {
-            joins,
+            table,
             out: String::with_capacity(capacity),
             unknown: Vec::new(),
             malformed: Vec::new(),
             syllable: Syllable::default(),
             open: false,
+            after_virama: false,
             scratch: String::new(),
         }
     }
@@ -373,7 +395,9 @@ impl Writer {
     }
 
     fn start(&mut self, letter: &str, needs_sign: bool) {
+        let after_syllable = self.open;
         self.flush();
+        self.after_virama = after_syllable && self.out.ends_with(VIRAMA);
         self.syllable.reset(letter, needs_sign);
         self.open = true;
     }
@@ -432,11 +456,38 @@ impl Writer {
     }
 
     fn flush(&mut self) {
+        let after_virama = std::mem::take(&mut self.after_virama);
         if std::mem::take(&mut self.open) {
+            // A visible virama typed before a consonant the layout could have drawn as
+            // a subscript shows on the page, which Unicode spells virama + ZWNJ
+            // (section 12.8, "Explicit Virama"). Before a consonant with no subscript
+            // glyph it is the only way to type the conjunct, so it reads as one,
+            // unless it follows ರ alone, which every layout could have typed as the
+            // arkavattu. The consonant is known only now, after any mahaprana
+            // stroke, and an arkavattu puts ರ first.
+            let head = self
+                .syllable
+                .letter
+                .chars()
+                .next()
+                .filter(|&c| is_consonant(c));
+            let head = if self.syllable.arka {
+                head.map(|_| 'ರ')
+            } else {
+                head
+            };
+            let lone_ra = self
+                .out
+                .strip_suffix("ರ\u{0CCD}")
+                .is_some_and(|rest| !rest.ends_with([VIRAMA, ZWJ]));
+            let explicit = head.is_some_and(|c| lone_ra || self.table.subscripts.contains(&c));
+            if after_virama && explicit {
+                self.out.push(ZWNJ);
+            }
             let start = self.out.len();
             if !self
                 .syllable
-                .write(&mut self.out, &mut self.scratch, self.joins)
+                .write(&mut self.out, &mut self.scratch, &self.table.joins)
             {
                 self.malformed.push(start..self.out.len());
             }
@@ -536,6 +587,11 @@ impl Syllable {
         }
         let cluster = cluster_len(letter);
         s.push_str(&letter[..cluster]);
+        // ರ drawn in full with a subscript under it, which Unicode spells
+        // ರ + ZWJ + virama (section 12.8); ರ + virama alone would be the arkavattu.
+        if letter[..cluster] == *"ರ" && !self.ottus.is_empty() && !self.arka {
+            s.push(ZWJ);
+        }
         for &o in &self.ottus {
             s.push(VIRAMA);
             s.push(o);
@@ -601,7 +657,7 @@ fn is_letter(c: char) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::legacy::decode_windows_1252;
+    use crate::legacy::{decode_windows_1252, from_unicode, unicode_to_nudi};
 
     fn conv(legacy: &[u8]) -> Conversion {
         nudi_to_unicode(&decode_windows_1252(legacy), &Options::default())
@@ -641,8 +697,116 @@ mod tests {
     }
 
     #[test]
+    fn a_visible_virama_before_a_full_consonant_keeps_a_zwnj() {
+        // ಗೆಜೆಟ್‌ನ: ಟ, ್, then ನ in full.
+        assert_eq!(
+            text(&[0x55, 0xC9, 0x65, 0xC9, 0x6D, 0xEF, 0xA3, 0xC0]),
+            "ಗೆಜೆಟ್\u{200C}ನ"
+        );
+        // ಕುಮಾರ್‌ಗೌಡ: ರ with a visible virama stays ರ, without the arkavattu.
+        assert_eq!(text(&[0x67, 0xEF, 0x55, 0xCB, 0x71, 0xC0]), "ರ್\u{200C}ಗೌಡ");
+        assert_eq!(text(&[0x6D, 0xEF, 0x20, 0xA3, 0xC0]), "ಟ್ ನ");
+        assert_eq!(text(&[0x6D, 0xEF, 0x44]), "ಟ್ಆ");
+    }
+
+    #[test]
+    fn ra_with_a_visible_virama_keeps_a_zwnj_before_any_consonant() {
+        for layout in Layout::ALL {
+            for word in [
+                "ಕುಮಾರ್\u{200C}ಜೀ",
+                "ಸರ್\u{200C}ಹದ್ದು",
+                "ಕುಮಾರ್\u{200C}ಶೆಟ್ಟಿ",
+                "ಪರ್\u{200C}ಝ",
+            ] {
+                let e = from_unicode(word, layout);
+                if e.unencodable.iter().any(|u| u.character != '\u{200C}') {
+                    continue;
+                }
+                assert!(e.is_clean(), "{layout} {word}: {e:?}");
+                assert_eq!(
+                    to_unicode(&e.text, layout, &Options::default()).text,
+                    word,
+                    "{layout}"
+                );
+            }
+        }
+        // An arkavattu typed on a vowel letter puts no consonant after the virama.
+        let legacy = decode_windows_1252(&[0x4E, 0xEF, 0x41, 0xEC]);
+        assert!(!to_unicode(&legacy, Layout::ShreeLipi, &Options::default())
+            .text
+            .contains('\u{200C}'));
+        // A subscript ರ before the virama is not the arkavattu's ರ.
+        let legacy = from_unicode("ಕ್ರ್ಢ", Layout::KanEng).text;
+        assert!(!to_unicode(&legacy, Layout::KanEng, &Options::default())
+            .text
+            .contains('\u{200C}'));
+    }
+
+    #[test]
+    fn a_visible_virama_before_a_consonant_with_no_subscript_glyph_is_a_conjunct() {
+        let shree = from_unicode("ಬುಡ್ಢ", Layout::ShreeLipi).text;
+        assert_eq!(
+            to_unicode(&shree, Layout::ShreeLipi, &Options::default()).text,
+            "ಬುಡ್ಢ"
+        );
+    }
+
+    #[test]
+    fn a_mahaprana_stroke_decides_the_consonant_after_a_visible_virama() {
+        // Kan-Eng draws ಭ as ಬ with a stroke and has no subscript ಭ, so ದ್ಭ is typed
+        // with a visible virama and reads as the conjunct.
+        let kan_eng = from_unicode("ಅದ್ಭುತ", Layout::KanEng);
+        assert!(kan_eng.is_clean(), "{kan_eng:?}");
+        assert_eq!(
+            to_unicode(&kan_eng.text, Layout::KanEng, &Options::default()).text,
+            "ಅದ್ಭುತ"
+        );
+    }
+
+    #[test]
+    fn full_ra_with_a_subscript_keeps_a_zwj() {
+        // ಕಾರ‍್ಯ: ರ in full with the subscript ಯ, as older typists wrote it.
+        assert_eq!(text(&[0x50, 0xC1, 0x67, 0xC0, 0xE5]), "ಕಾರ\u{200D}್ಯ");
+        assert_eq!(text(&[0x50, 0xC1, 0x41, 0x69, 0xC0, 0xC4, 0xF0]), "ಕಾರ್ಯ");
+        // With the arkavattu over it, the ರ heads the cluster and needs no ZWJ.
+        let both = unicode_to_nudi("ರ್ರ್ಕ").text;
+        assert_eq!(nudi_to_unicode(&both, &Options::default()).text, "ರ್ರ್ಕ");
+    }
+
+    #[test]
+    fn no_split_point_between_a_visible_virama_and_a_full_consonant() {
+        let gazette = decode_windows_1252(&[0x6D, 0xEF, 0xA3, 0xC0, 0x20, 0xA3, 0xC0]);
+        assert_eq!(syllable_starts(&gazette, Layout::Nudi), [0, 7, 8]);
+        // ಟ್‌ನಕಕ: only the ನ right after the virama joins the piece before.
+        let word = decode_windows_1252(&[0x6D, 0xEF, 0xA3, 0xC0, 0x50, 0xC0, 0x50, 0xC0]);
+        assert_eq!(syllable_starts(&word, Layout::Nudi), [0, 7, 10]);
+    }
+
+    #[test]
+    fn pieces_after_a_visible_virama_convert_as_the_whole() {
+        for layout in Layout::ALL {
+            for word in [
+                "ಅಕ್\u{200C}ರ್ಢವ",
+                "ಅಕ್\u{200C}ರ್ಶವ",
+                "ಅಕ್\u{200C}ಢವ",
+                "ಟ್\u{200C}ನಕಕ",
+            ] {
+                let legacy = from_unicode(word, layout).text;
+                let whole = to_unicode(&legacy, layout, &Options::default()).text;
+                let mut bounds = syllable_starts(&legacy, layout);
+                bounds.push(legacy.len());
+                let pieces: String = bounds
+                    .windows(2)
+                    .map(|w| to_unicode(&legacy[w[0]..w[1]], layout, &Options::default()).text)
+                    .collect();
+                assert_eq!(pieces, whole, "{layout} {word}");
+            }
+        }
+    }
+
+    #[test]
     fn arkavattu_moves_to_the_front() {
-        assert_eq!(text(&[0x44, 0x67, 0xEF, 0xA9, 0x4C]), "ಆರ್ಬಿಐ");
+        assert_eq!(text(&[0x44, 0x67, 0xEF, 0xA9, 0x4C]), "ಆರ್\u{200C}ಬಿಐ");
         assert_eq!(text(&[0x50, 0xC0, 0xF0]), "ರ್ಕ");
     }
 

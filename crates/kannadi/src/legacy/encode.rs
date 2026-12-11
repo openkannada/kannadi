@@ -5,10 +5,10 @@ use std::sync::OnceLock;
 use unicode_normalization::UnicodeNormalization;
 
 use crate::akshara::{aksharas, Akshara, AksharaKind};
-use crate::chars::{class, Class, VIRAMA};
+use crate::chars::{class, is_consonant, Class, VIRAMA, ZWJ, ZWNJ};
 use crate::numerals::to_ascii_digit;
 
-use super::table::{file_name, rows, Entry, Prefer};
+use super::table::{file_name, rows, subscripts, Entry, Prefer};
 use super::{is_passthrough, repeats_a_modifier, unaspirated, windows_1252_byte, Layout};
 
 /// A character [`from_unicode`] could not encode.
@@ -85,7 +85,12 @@ pub fn from_unicode(text: &str, layout: Layout) -> Encoding {
         if !is_well_formed(&akshara) {
             malformed.push(offset..offset + akshara.text.len());
         }
-        match Parts::of(&chars) {
+        let next = text[offset + akshara.text.len()..].chars().next();
+        let explicit_virama = next.is_some_and(|c| {
+            writer.glyphs.has_subscript(c)
+                || (is_consonant(c) && akshara.text.starts_with("ರ\u{0CCD}\u{200C}"))
+        });
+        match Parts::of(&chars, explicit_virama) {
             Some(parts) => {
                 for part in parts.split_at_missing_subscript(writer.glyphs) {
                     writer.consonant(&part);
@@ -161,6 +166,13 @@ struct Glyphs {
     kannada_digits: bool,
     /// First characters of all glyph codes; anything else passes through decoding.
     key_starts: HashSet<char>,
+    subscripts: &'static [char],
+}
+
+impl Glyphs {
+    fn has_subscript(&self, c: char) -> bool {
+        self.subscripts.contains(&c)
+    }
 }
 
 fn glyphs(layout: Layout) -> &'static Glyphs {
@@ -172,7 +184,10 @@ fn glyphs(layout: Layout) -> &'static Glyphs {
 /// Indexes a layout's table by meaning.
 fn build(layout: Layout) -> Glyphs {
     let file = file_name(layout);
-    let mut g = Glyphs::default();
+    let mut g = Glyphs {
+        subscripts: subscripts(layout),
+        ..Glyphs::default()
+    };
     for row in rows(layout) {
         if row.prefer == Prefer::Read {
             continue;
@@ -272,11 +287,17 @@ struct Parts {
     mods: Vec<(usize, char)>,
     /// Joiners and nuktas, which the layout has no glyph for.
     other: Vec<(usize, char)>,
+    /// The offset of the ZWJ in ರ + ZWJ + virama: ರ drawn in full with the next
+    /// consonant below it.
+    full_ra: Option<usize>,
 }
 
 impl Parts {
-    /// None unless `chars` starts with a consonant.
-    fn of(chars: &[(usize, char)]) -> Option<Self> {
+    /// None unless `chars` starts with a consonant. `explicit_virama` says whether a
+    /// final virama + ZWNJ is written as a visible virama that reads back so: the
+    /// next akshara starts with a consonant the layout draws as a subscript, or
+    /// with any consonant after ರ alone, which could have been the arkavattu.
+    fn of(chars: &[(usize, char)], explicit_virama: bool) -> Option<Self> {
         if chars.first().map(|&(_, c)| class(c)) != Some(Class::Consonant) {
             return None;
         }
@@ -297,6 +318,18 @@ impl Parts {
                 }
                 Class::VowelSign => parts.signs.extend(c.nfd().map(|p| (i, p))),
                 Class::Modifier => parts.mods.push((i, c)),
+                _ if c == ZWJ
+                    && n == 1
+                    && chars[0].1 == RA
+                    && class_at(n + 1) == Some(Class::Virama)
+                    && class_at(n + 2) == Some(Class::Consonant) =>
+                {
+                    parts.full_ra = Some(i);
+                }
+                _ if c == ZWNJ
+                    && n + 1 == chars.len()
+                    && explicit_virama
+                    && n.checked_sub(1).and_then(class_at) == Some(Class::Virama) => {}
                 _ => parts.other.push((i, c)),
             }
         }
@@ -305,23 +338,20 @@ impl Parts {
 }
 
 impl Parts {
+    /// True if the first consonant is ರ written as the arkavattu.
+    fn has_arka(&self) -> bool {
+        self.consonants.len() > 1 && self.consonants[0].1 == RA && self.full_ra.is_none()
+    }
+
     /// The akshara as written: whole, or, where the layout has no glyph for a
     /// subscript consonant, split before it, the part before ending in a visible
     /// virama. Both read back as the same Unicode.
     fn split_at_missing_subscript(self, glyphs: &Glyphs) -> Vec<Parts> {
-        let arka = usize::from(self.consonants.len() > 1 && self.consonants[0].1 == RA);
-        // A subscript with only conditional glyphs, such as one written after another
-        // subscript, may have none to write here, so it counts as missing.
-        let writable = |c: &char| {
-            glyphs
-                .ottus
-                .get(c)
-                .is_some_and(|o| o.iter().any(|choice| choice.prefer == Prefer::Otherwise))
-        };
+        let arka = usize::from(self.has_arka());
         let missing = self.consonants[arka..]
             .iter()
             .skip(1)
-            .position(|(_, c)| !writable(c));
+            .position(|&(_, c)| !glyphs.has_subscript(c));
         let Some(j) = missing.filter(|_| glyphs.signs.contains_key(&VIRAMA)) else {
             return vec![self];
         };
@@ -329,11 +359,17 @@ impl Parts {
         let mut rest = self;
         let consonants: Vec<(usize, char)> = rest.consonants.drain(..at).collect();
         let virama_at = consonants.last().map_or(0, |&(i, c)| i + c.len_utf8());
-        let first = Parts {
+        let mut first = Parts {
             consonants,
             signs: vec![(virama_at, VIRAMA)],
             ..Parts::default()
         };
+        // A ರ left on its own with a visible virama cannot show its subscript, so its
+        // ZWJ is reported.
+        match rest.full_ra.take() {
+            Some(zwj) if first.consonants.len() == 1 => first.other.push((zwj, ZWJ)),
+            zwj => first.full_ra = zwj,
+        }
         let mut parts = vec![first];
         parts.extend(rest.split_at_missing_subscript(glyphs));
         parts
@@ -350,7 +386,7 @@ struct Writer<'a> {
 
 impl Writer<'_> {
     fn consonant(&mut self, parts: &Parts) {
-        let arka = parts.consonants.len() > 1 && parts.consonants[0].1 == RA;
+        let arka = parts.has_arka();
         let cluster = &parts.consonants[usize::from(arka)..];
         let (head_offset, head) = cluster[0];
         let sign_chars: Vec<char> = parts.signs.iter().map(|&(_, c)| c).collect();
@@ -641,11 +677,74 @@ mod tests {
     }
 
     #[test]
-    fn zwnj_is_reported_and_its_virama_kept() {
+    fn zwnj_before_a_consonant_is_written_as_a_visible_virama() {
         let e = unicode_to_nudi("ಡ್\u{200C}ಗೆ");
+        assert!(e.is_clean(), "{e:?}");
+        assert_eq!(e.text, "qï UÉ".replace(' ', ""));
+        assert_eq!(
+            nudi_to_unicode(&e.text, &Options::default()).text,
+            "ಡ್\u{200C}ಗೆ"
+        );
+    }
+
+    #[test]
+    fn zwnj_elsewhere_is_reported_and_its_virama_kept() {
+        for text in ["ಆಫ್\u{200C}", "ಆಫ್\u{200C} ನ"] {
+            let e = unicode_to_nudi(text);
+            assert_eq!(e.unencodable.len(), 1, "{text:?}");
+            let back = nudi_to_unicode(&e.text.replace('\u{200C}', ""), &Options::default());
+            assert_eq!(back.text, text.replace('\u{200C}', ""));
+        }
+    }
+
+    #[test]
+    fn zwnj_before_a_consonant_with_no_subscript_glyph_is_reported() {
+        // Shree-Lipi has no subscript ಢ, so ಡ್ಢ is typed with a visible virama and
+        // reads back as the conjunct.
+        let e = from_unicode("ಬುಡ್\u{200C}ಢ", Layout::ShreeLipi);
         assert_eq!(e.unencodable.len(), 1);
-        let back = nudi_to_unicode(&e.text.replace('\u{200C}', ""), &Options::default());
-        assert_eq!(back.text, "ಡ್ಗೆ");
+        let back = to_unicode(
+            &e.text.replace('\u{200C}', ""),
+            Layout::ShreeLipi,
+            &Options::default(),
+        );
+        assert_eq!(back.text, "ಬುಡ್ಢ");
+    }
+
+    #[test]
+    fn full_ra_with_a_subscript_the_layout_cannot_draw_reports_the_zwj() {
+        // Nudi B-Akshara has no subscript ಶ.
+        let e = from_unicode("ದರ\u{200D}್ಶನ", Layout::NudiB);
+        assert_eq!(e.unencodable.len(), 1, "{e:?}");
+        assert_eq!(e.unencodable[0].character, ZWJ);
+    }
+
+    #[test]
+    fn full_ra_with_a_subscript_is_written_as_ra_and_the_subscript() {
+        for layout in Layout::ALL {
+            let e = from_unicode("ಕಾರ\u{200D}್ಯ", layout);
+            assert!(e.is_clean(), "{layout}: {e:?}");
+            assert_ne!(e.text, from_unicode("ಕಾರ್ಯ", layout).text, "{layout}");
+            let back = to_unicode(&e.text, layout, &Options::default());
+            assert_eq!(back.text, "ಕಾರ\u{200D}್ಯ", "{layout}");
+        }
+    }
+
+    #[test]
+    fn a_visible_virama_before_an_arkavattu_round_trips() {
+        for layout in Layout::ALL {
+            for word in [
+                "ಅಕ್\u{200C}ರ್ಢವ",
+                "ಅಕ್\u{200C}ರ್ಶವ",
+                "ಅಕ್\u{200C}ರ್ಖವ",
+                "ಅಕ್\u{200C}ರ್ಕವ",
+            ] {
+                let e = from_unicode(word, layout);
+                assert!(e.is_clean(), "{layout} {word}: {e:?}");
+                let back = to_unicode(&e.text, layout, &Options::default());
+                assert_eq!(back.text, word, "{layout}");
+            }
+        }
     }
 
     #[test]

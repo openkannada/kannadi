@@ -216,7 +216,8 @@ impl Edit<'_> {
 
 /// Moves the text at each piece boundary that falls inside a syllable to the
 /// piece where the syllable starts, so no syllable is split across runs. Legacy
-/// text is also never split next to a digit zero, which may be a typed ಂ.
+/// text is also never split next to a digit zero, which may be a typed ಂ, and
+/// Unicode text never after virama + ZWNJ, which needs the consonant after it.
 fn rebalance(texts: &[String], direction: Direction, layout: Layout) -> Vec<String> {
     let joined = texts.concat();
     let starts: Vec<usize> = match direction {
@@ -232,6 +233,7 @@ fn rebalance(texts: &[String], direction: Direction, layout: Layout) -> Vec<Stri
                     at += a.text.len();
                     start
                 })
+                .filter(|&s| !joined[..s].ends_with("\u{0CCD}\u{200C}"))
                 .collect()
         }
     };

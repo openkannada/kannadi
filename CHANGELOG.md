@@ -11,6 +11,12 @@
 
 - Nudi: code 8A reads as the en dash U+2013, as in 2011–2012 and 14550–26700 in budget papers of 2011 and 2013. It was reported as an unknown glyph Š. The encoder writes the en dash as 8A, a glyph the fonts draw.
 - Nudi B-Akshara: code 88 reads as ಊ, which the encoder can now write. It was reported as unknown, as in ಊರಿನ in the 2016 Assembly debates.
+- All layouts: a visible virama typed before a full consonant reads with a ZWNJ after the virama, as in ಗೆಜೆಟ್‌ನ and ಪ್ರಾಜೆಕ್ಟ್‌ಗಳಿಗೆ, so Unicode fonts draw the virama the page shows. It read as a conjunct (ಗೆಜೆಟ್ನ), which fonts stack, and a ರ with a visible virama read as an arkavattu on the next letter. This is the spelling Unicode gives for an explicit virama (section 12.8) and the one Kannada Wikipedia uses 327,530 times. Before a consonant the layout has no subscript glyph for, the visible virama was the only way to type the conjunct, and it still reads as one, except after ರ alone, which could have been typed as the arkavattu.
+- All layouts: ರ typed in full with a subscript under it, as in ಕಾರ‍್ಯ, reads as ರ + ZWJ + virama, the Unicode spelling of that form. It read as ರ + virama, which fonts draw as an arkavattu on the subscript letter.
+- The encoder writes both spellings back: virama + ZWNJ before a consonant with a subscript glyph becomes a visible virama and the full consonant, and ರ + ZWJ + virama becomes ರ and the subscript. Both were reported as unencodable. On the 37,449 words of the Wikipedia test set, words that convert to Nudi and back exactly went from 98.2% to 99.7%, and every word that encodes cleanly reads back unchanged in all 5 layouts; `tests/wiki_roundtrip.rs` checks this.
+- `aksharas` keeps ರ + ZWJ + virama + consonant in 1 akshara. It split it into 3 segments and the syllable check marked the middle one.
+- `syllable_starts` no longer offers a split between a visible virama and the consonant after it, where the ZWNJ depends on both sides, including an arkavattu typed after that consonant.
+- `kannadi to-nudi` keeps virama + ZWNJ in the same DOCX run as the consonant after it, so the run is written as a visible virama and not left with a stray U+200C.
 - `kannadi to-unicode` reports a PDF that needs a password to open as a failed file. It wrote an empty text file.
 
 - Kan-Eng: code 9A reads as ಗಿ, a second code of the glyph at 7B. It read as ಗ, so words such as ಖಾಸಗಿ and ಮಾನಸಿಕವಾಗಿ lost their ಿ with no report. Kan-EngPraja draws the same glyph at both codes. The encoder still writes 7B.

@@ -14,3 +14,5 @@ cc 808ef6ca766879022cd1729141856bb8577b6a7a8c9c42fbf72074c8db24e72b # shrinks to
 cc 002f726d95996cabd9a0c67d35551cb5766bb4bb60ba61b6eb504a62fc10c818 # shrinks to s = "\u{cbf}\u{200c}\u{cd5}"
 cc 67d782b77792fd8b1985e46ac3cdd5343e40c5701990e1c7adf3baabfbfa9e1a # shrinks to s = "ಾ0ೝ"
 cc 6beabacf333ea69f7de3e9dfdcca92d26e12f0c6211e213ab1bc5aebc39291ba # shrinks to s = "ಅಃಃ"
+cc 7ed9999224a2f4e2c78833f9b8b04b63cc5c57c67887875bc88691d78dfa191d # shrinks to words = ["ರ\u{ccd}ರ\u{ccd}ಕ"], gaps = [" ", " ", " ", " "]
+cc 7e9d6191428a26d51f08fc940751dbd8097b7daa15c4de84745a1129b61fd983 # shrinks to bytes = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 165, 239, 78, 171, 0, 0, 0, 0, 0, 0, 135, 0, 0, 0, 0, 0, 0, 37, 0, 0], cuts = [Index(8959847121516067928)]

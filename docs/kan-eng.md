@@ -53,5 +53,4 @@ The fixture is [kan-eng.tsv](../crates/kannadi/tests/fixtures/kan-eng.tsv), with
 
 - Letters the documents do not use, such as ಊ, ಔ, ಙ, ಛ, ಝ and ಞ as full letters, have no entry. The encoder reports them as unencodable.
 - Some forms the encoder writes appear in no document, so they are untested against a page: ಭ with no vowel sign (BE FB DC) and ಮೋ (C9 E5 E1 DE E0; the 1 document use is C9 E5 E3 E0).
-- A visible virama typed before the next consonant, as in ಕೌನ್ಸಿಲ್‌ಗಳು, comes out with no ZWNJ, so Unicode fonts draw a conjunct there. The other layouts do the same.
 - Text drawn in a rotated table cell keeps its order only when the PDF draws it in reading order.
