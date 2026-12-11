@@ -36,9 +36,9 @@ The 233 member pages of the 14th Assembly use other Nudi fonts.
 |---|---|
 | Member pages | 161 distinct Kannada lines, 4,569 glyphs: 0 unknown glyphs, 0 malformed syllables |
 | Budget and Assembly papers | 10,214 distinct lines, 639,208 glyphs: 65 unknown glyphs, 113 malformed syllables |
-| Fixture lines read against the embedded glyphs | 190 lines from 15 documents, all equal |
-| Fixture words that encode back to the bytes typed | 552 of 577 (95.7%) |
-| Whole fixture lines that `best_layout` gives another layout | 0 of 190 |
+| Fixture lines read against the embedded glyphs | 192 lines from 17 documents, all equal |
+| Fixture words that encode back to the bytes typed | 769 of 793 (97.0%) |
+| Whole fixture lines that `best_layout` gives another layout | 0 of 192 |
 
 The remaining problems read against the glyphs were the documents' own: a mahaprana mark typed on ವ, a word split at a line end, a vowel sign at the start of a line. The budget papers' lines exclude subsets that the PDF maker renumbered with no `Differences` list, whose codes are not the font's.
 
@@ -48,7 +48,9 @@ Single words often read cleanly in Nudi too, as the 2 layouts share many shapes 
 
 The fixture is [nudi-b.tsv](../crates/kannadi/tests/fixtures/nudi-b.tsv), with the source URL of each line.
 
+88 draws ಊ. The budget papers never use it, so the first table left it out; it shows in 2016 Assembly debates (ಊರಿನ) and a 2021 district notice (ಊಟೋಪಚಾರದ), with the same outline as ಉ at 87 and a longer tail.
+
 ## Limits
 
-- Letters the documents do not use, such as ಊ, ಙ, ಞ as a full letter and the subscripts ಖ, ಝ and ಶ, have no entry. ಊ and ಞ are reported as unencodable; the encoder writes a consonant whose subscript has no glyph as a half form with a visible virama.
+- Letters the documents do not use, such as ಙ, ಞ as a full letter and the subscripts ಖ, ಝ and ಶ, have no entry. ಞ is reported as unencodable; the encoder writes a consonant whose subscript has no glyph as a half form with a visible virama.
 - Budget tables made with PDFMaker for Excel draw some syllables a little off the line, and the PDF reader splits those words across lines, so they read as malformed.

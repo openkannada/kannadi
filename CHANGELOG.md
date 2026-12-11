@@ -9,6 +9,8 @@
 
 ### Fixed
 
+- Nudi: code 8A reads as the en dash U+2013, as in 2011–2012 and 14550–26700 in budget papers of 2011 and 2013. It was reported as an unknown glyph Š. The encoder writes the en dash as 8A, a glyph the fonts draw.
+- Nudi B-Akshara: code 88 reads as ಊ, which the encoder can now write. It was reported as unknown, as in ಊರಿನ in the 2016 Assembly debates.
 - All layouts: a visible virama typed before a full consonant reads with a ZWNJ after the virama, as in ಗೆಜೆಟ್‌ನ and ಪ್ರಾಜೆಕ್ಟ್‌ಗಳಿಗೆ, so Unicode fonts draw the virama the page shows. It read as a conjunct (ಗೆಜೆಟ್ನ), which fonts stack, and a ರ with a visible virama read as an arkavattu on the next letter. This is the spelling Unicode gives for an explicit virama (section 12.8) and the one Kannada Wikipedia uses 327,530 times. Before a consonant the layout has no subscript glyph for, the visible virama was the only way to type the conjunct, and it still reads as one, except after ರ alone, which could have been typed as the arkavattu.
 - All layouts: ರ typed in full with a subscript under it, as in ಕಾರ‍್ಯ, reads as ರ + ZWJ + virama, the Unicode spelling of that form. It read as ರ + virama, which fonts draw as an arkavattu on the subscript letter.
 - The encoder writes both spellings back: virama + ZWNJ before a consonant with a subscript glyph becomes a visible virama and the full consonant, and ರ + ZWJ + virama becomes ರ and the subscript. Both were reported as unencodable. On the 37,449 words of the Wikipedia test set, words that convert to Nudi and back exactly went from 98.2% to 99.7%, and every word that encodes cleanly reads back unchanged in all 5 layouts; `tests/wiki_roundtrip.rs` checks this.
