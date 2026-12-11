@@ -26,11 +26,11 @@ clap_mangen = "0.3.4"
 quick-xml = "0.42.0"
 kannadi.workspace = true
 kannadi-typing = { workspace = true, features = ["bundled"] }
-lopdf = { version = "0.47.0", default-features = false }
 zip = { version = "9.6.0", default-features = false, features = ["deflate"] }
-kannadi-flow.workspace = true
+kannadi-flow = { workspace = true, features = ["pdf"] }
 
 [dev-dependencies]
+lopdf = { version = "0.47.0", default-features = false }
 kannadi-flow = { workspace = true, features = ["test-files"] }
 proptest = "1.12"
 tempfile = "3.27.0"

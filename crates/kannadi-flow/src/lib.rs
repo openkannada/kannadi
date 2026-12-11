@@ -1,7 +1,8 @@
 //! Reads Word 97 to 2003 `.doc` and RTF files as stories of paragraphs, each a
 //! list of runs with the font they are set in, and sorts the runs into legacy
 //! Kannada font text and other text with [`Document::lines`]. Legacy runs hold
-//! their glyph codes as the Windows-1252 characters of those codes.
+//! their glyph codes as the Windows-1252 characters of those codes. With the
+//! `pdf` feature, `pdf::read` reads PDF files into lines of the same [`Part`]s.
 //!
 //! ```
 //! use kannadi::legacy::{font_layout, Layout};
@@ -19,6 +20,8 @@
 
 pub mod doc;
 mod lines;
+#[cfg(feature = "pdf")]
+pub mod pdf;
 pub mod rtf;
 
 pub use lines::Part;

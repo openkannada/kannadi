@@ -11,6 +11,10 @@ publish = false
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+[features]
+# readPdf, which adds about 1.4 MB to the module.
+pdf = ["kannadi-flow/pdf"]
+
 [dependencies]
 kannadi.workspace = true
 kannadi-flow.workspace = true
@@ -18,3 +22,4 @@ wasm-bindgen = "0.2.130"
 
 [dev-dependencies]
 kannadi-flow = { workspace = true, features = ["test-files"] }
+lopdf = { version = "0.47.0", default-features = false }

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+
+- `kannadi-flow`: `pdf::read`, the PDF reader moved out of `kannadi-cli` behind a new `pdf` feature. It gives each page's lines as legacy glyph codes with their layout and text to keep, marks where a paragraph starts by the gap above a line, lists the pages and fonts it left out, and refuses a PDF that needs a password to open. `kannadi to-unicode` reads PDFs through it, with output unchanged on 7 public PDFs and the test suite.
+- `kannadi-wasm`: `readPdf(bytes)`, behind the `pdf` feature, reads a PDF into the same segments as `readWord`, with an empty line between paragraphs and pages, and lists the pages, fonts and glyphs it could not read. It throws a plain message for a PDF that needs a password, has no text layer, or has no Kannada it can read. The feature takes the module from 485 KB to 1.9 MB, so a page can load that build only when a PDF is opened.
+
 ### Fixed
 
 - All layouts: a visible virama typed before a full consonant reads with a ZWNJ after the virama, as in ಗೆಜೆಟ್‌ನ and ಪ್ರಾಜೆಕ್ಟ್‌ಗಳಿಗೆ, so Unicode fonts draw the virama the page shows. It read as a conjunct (ಗೆಜೆಟ್ನ), which fonts stack, and a ರ with a visible virama read as an arkavattu on the next letter. This is the spelling Unicode gives for an explicit virama (section 12.8) and the one Kannada Wikipedia uses 327,530 times. Before a consonant the layout has no subscript glyph for, the visible virama was the only way to type the conjunct, and it still reads as one, except after ರ alone, which could have been typed as the arkavattu.
@@ -10,6 +15,8 @@
 - `aksharas` keeps ರ + ZWJ + virama + consonant in 1 akshara. It split it into 3 segments and the syllable check marked the middle one.
 - `syllable_starts` no longer offers a split between a visible virama and the consonant after it, where the ZWNJ depends on both sides, including an arkavattu typed after that consonant.
 - `kannadi to-nudi` keeps virama + ZWNJ in the same DOCX run as the consonant after it, so the run is written as a visible virama and not left with a stray U+200C.
+- `kannadi to-unicode` reports a PDF that needs a password to open as a failed file. It wrote an empty text file.
+
 - Kan-Eng: code 9A reads as ಗಿ, a second code of the glyph at 7B. It read as ಗ, so words such as ಖಾಸಗಿ and ಮಾನಸಿಕವಾಗಿ lost their ಿ with no report. Kan-EngPraja draws the same glyph at both codes. The encoder still writes 7B.
 
 ## 0.2.0 - 2026-12-03

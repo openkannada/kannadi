@@ -1,5 +1,8 @@
 """Writes legacy.docx from lines of the glyph fixtures, the text kannadi should read
-from it, and the .doc and .rtf copies LibreOffice saves from it.
+from it, and the .doc, .rtf and .pdf copies LibreOffice saves from it. The PDF sets
+each legacy font in a different font that LibreOffice bundles (OFL, and Apache
+for Caladea), as a machine
+without the legacy fonts does, so the fonts lose their names and keep their codes.
 
 Usage: python3 make-word.py [path to soffice]
 """
@@ -111,13 +114,44 @@ def docx(path):
             z.writestr(info, data.encode("utf-8"))
 
 
+# Each legacy font, and Times New Roman, to a font LibreOffice bundles.
+PDF_FONTS = [
+    ("Nudi 01 e", "Noto Serif"),
+    ("BRH Kannada", "Noto Sans"),
+    ("Nudi 04 k", "Carlito"),
+    ("AkrutiKndPadma", "Caladea"),
+    ("Times New Roman", "Liberation Serif"),
+]
+
+
+def font_replacements(profile):
+    """Writes LibreOffice settings that always replace each font in PDF_FONTS."""
+    path = "/org.openoffice.Office.Common/Font/Substitution"
+    items = [f'<item oor:path="{path}"><prop oor:name="Replacement" oor:op="fuse"><value>true</value></prop></item>']
+    for i, (font, replacement) in enumerate(PDF_FONTS):
+        props = "".join(
+            f'<prop oor:name="{name}" oor:op="fuse"><value>{value}</value></prop>'
+            for name, value in [("Always", "true"), ("OnScreenOnly", "false"), ("ReplaceFont", font), ("SubstituteFont", replacement)]
+        )
+        items.append(f'<item oor:path="{path}/FontPairs"><node oor:name="_{i}" oor:op="replace">{props}</node></item>')
+    user = pathlib.Path(profile) / "user"
+    user.mkdir(parents=True, exist_ok=True)
+    (user / "registrymodifications.xcu").write_text(
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<oor:items xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema" '
+        'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">\n' + "\n".join(items) + "\n</oor:items>\n",
+        encoding="utf-8",
+    )
+
+
 def main():
     soffice = sys.argv[1] if len(sys.argv) > 1 else "soffice"
     docx(HERE / "legacy.docx")
     body = [text for _, text in BODY] + [NUDI[5][1], "Total", "End"]
     (HERE / "legacy.expected.txt").write_text("\n".join(body) + "\n\n" + HEADER[1] + "\n", encoding="utf-8")
     with tempfile.TemporaryDirectory() as profile:
-        for target in ["doc:MS Word 97", "rtf"]:
+        font_replacements(profile)
+        for target in ["doc:MS Word 97", "rtf", "pdf"]:
             subprocess.run(
                 [
                     soffice,

@@ -7,6 +7,11 @@
 #![warn(missing_docs)]
 
 mod fix;
+#[cfg(feature = "pdf")]
+mod pdf;
+
+#[cfg(feature = "pdf")]
+pub use pdf::read_pdf;
 
 use kannadi::legacy;
 use kannadi::Scheme;
@@ -399,16 +404,21 @@ pub fn decode_windows_1252(bytes: &[u8]) -> String {
     legacy::decode_windows_1252(bytes)
 }
 
-/// The text of a Word 97 to 2003 `.doc` or RTF file, from [`read_word`], as
-/// segments in reading order: 1 line per paragraph, an empty line between
-/// stories, and `\n` between lines. A segment is legacy glyph codes to convert
-/// in its layout, or text to keep as it is.
+/// The text of a file as segments in reading order with `\n` between lines. A
+/// segment is legacy glyph codes to convert in its layout, or text to keep as it
+/// is. From [`read_word`], a Word 97 to 2003 `.doc` or RTF file gives 1 line per
+/// paragraph and an empty line between stories. From `readPdf`, with the `pdf`
+/// feature, a PDF gives the lines its pages draw, with an empty line between
+/// paragraphs and between pages, and lists what it left out.
 #[wasm_bindgen]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct WordText {
     texts: Vec<String>,
     layouts: Vec<String>,
     digits: Vec<u8>,
+    problem_pages: Vec<u32>,
+    skipped_fonts: Vec<String>,
+    unreadable: u32,
 }
 
 #[wasm_bindgen]
@@ -433,6 +443,27 @@ impl WordText {
     pub fn kannada_digits(&self) -> Vec<u8> {
         self.digits.clone()
     }
+
+    /// The numbers of PDF pages, from 1, with text that could not be read: the
+    /// page itself, or strings in a font it does not define. Empty for Word files.
+    #[wasm_bindgen(getter, js_name = problemPages)]
+    pub fn problem_pages(&self) -> Vec<u32> {
+        self.problem_pages.clone()
+    }
+
+    /// The names of PDF fonts whose text was left out because it cannot be
+    /// converted. Empty for Word files.
+    #[wasm_bindgen(getter, js_name = skippedFonts)]
+    pub fn skipped_fonts(&self) -> Vec<String> {
+        self.skipped_fonts.clone()
+    }
+
+    /// How many PDF glyphs have no Unicode text; each is U+FFFD in the
+    /// segments. 0 for Word files.
+    #[wasm_bindgen(getter, js_name = unreadableGlyphs)]
+    pub fn unreadable_glyphs(&self) -> u32 {
+        self.unreadable
+    }
 }
 
 impl WordText {
@@ -452,6 +483,19 @@ impl WordText {
             }
         }
     }
+
+    fn push_part(&mut self, part: &kannadi_flow::Part) {
+        match part {
+            kannadi_flow::Part::Legacy {
+                codes,
+                layout,
+                kannada_digits,
+            } => self.push(codes, Some(*layout), *kannada_digits),
+            kannadi_flow::Part::Text(text) | kannadi_flow::Part::NoTable { text, .. } => {
+                self.push(text, None, false)
+            }
+        }
+    }
 }
 
 impl From<&kannadi_flow::Document> for WordText {
@@ -461,18 +505,7 @@ impl From<&kannadi_flow::Document> for WordText {
             if i > 0 {
                 out.push("\n", None, false);
             }
-            for part in line {
-                match part {
-                    kannadi_flow::Part::Legacy {
-                        codes,
-                        layout,
-                        kannada_digits,
-                    } => out.push(codes, Some(*layout), *kannada_digits),
-                    kannadi_flow::Part::Text(text) | kannadi_flow::Part::NoTable { text, .. } => {
-                        out.push(text, None, false)
-                    }
-                }
-            }
+            line.iter().for_each(|part| out.push_part(part));
         }
         out
     }

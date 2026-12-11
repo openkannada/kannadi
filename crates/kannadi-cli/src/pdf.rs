@@ -1,37 +1,17 @@
-//! PDF files, read for their text and written as UTF-8 text. Text in legacy fonts
-//! is converted; other text is kept. A legacy font is found by its name, or by its
-//! text: mostly Latin-1 glyph codes that convert into clean Kannada syllables. A
-//! font named as legacy whose codes were renumbered is read through its ToUnicode
-//! map when that gives the legacy codes back. Fonts that cannot be read are
-//! reported and left out.
+//! PDF files, read for their text by [`kannadi_flow::pdf`] and written as UTF-8
+//! text: legacy runs are converted, other text is kept, and pages are separated
+//! by a form feed. What the reader left out goes in the report.
 
-mod cmap;
-mod encoding;
-mod fonts;
-mod reader;
-mod widths;
+use anyhow::{bail, Result};
+use kannadi_flow::pdf::{self, Problem};
+use kannadi_flow::Part;
 
-use std::borrow::Cow;
-
-use anyhow::{bail, Context, Result};
-use kannadi::legacy::{syllable_starts, to_unicode, Layout, Options};
-use lopdf::{Document, Object};
-
-use crate::convert::{convert, Direction, Issue, Kind, Settings};
+use crate::convert::{Direction, Kind, Settings};
+use crate::flow_writer::LegacyConverter;
 use crate::report::{Report, Row};
-use fonts::{from_acrobat_copy, Fonts, Source, Verdict};
-use reader::{read_page, Piece};
 
 /// The most a single page or font stream may decompress to.
 const LIMIT: usize = 64 << 20;
-
-/// The object a reference points to, or the object itself.
-fn resolve<'a>(doc: &'a Document, object: &'a Object) -> Option<&'a Object> {
-    match object {
-        Object::Reference(id) => doc.get_object(*id).ok(),
-        other => Some(other),
-    }
-}
 
 pub fn convert_file(bytes: &[u8], settings: &Settings) -> Result<(Vec<u8>, Report)> {
     convert_with_limit(bytes, settings, LIMIT)
@@ -45,45 +25,51 @@ fn convert_with_limit(
     let Direction::ToUnicode(options) = settings.direction else {
         bail!("PDF files can only be converted to Unicode");
     };
-    let doc = Document::load_mem(bytes).context("not a readable PDF")?;
-    let mut fonts = Fonts::default();
+    let pdf = pdf::read_with_limit(bytes, &|font| settings.fonts.layout(font), page_limit)?;
     let mut report = Report::default();
-    let mut pages = Vec::new();
-    for (number, id) in doc.get_pages() {
-        match read_page(&doc, id, &mut fonts, settings, page_limit) {
-            Ok(page) => {
-                if page.lost > 0 {
-                    report.rows.push(not_converted(
-                        format!("page {number}"),
-                        format!("{} strings in a font the page does not define", page.lost),
-                    ));
-                }
-                pages.push((number, page.lines));
-            }
-            Err(e) => {
-                report
-                    .rows
-                    .push(not_converted(format!("page {number}"), format!("{e:#}")));
-                pages.push((number, Vec::new()));
-            }
-        }
+    for problem in pdf.problems {
+        let (location, detail) = match problem {
+            Problem::Page { number, detail } => (format!("page {number}"), detail),
+            Problem::Font { name, reason } => (format!("font {name}"), reason.to_string()),
+            other => ("file".to_string(), format!("{other:?}")),
+        };
+        report.rows.push(not_converted(location, detail));
     }
-    fonts.decide();
-    for (font, reason) in fonts.skipped() {
-        report
-            .rows
-            .push(not_converted(format!("font {font}"), reason.to_string()));
-    }
-
-    let writer = LineWriter::new(&fonts, options, settings);
+    let legacy = LegacyConverter::new(settings, options);
     let mut out = String::new();
-    for (i, (number, lines)) in pages.iter().enumerate() {
+    for (i, page) in pdf.pages.iter().enumerate() {
         if i > 0 {
             out.push('\u{0C}');
         }
-        for (l, line) in lines.iter().enumerate() {
-            let location = format!("page {number}, line {}", l + 1);
-            out.push_str(&writer.write(line, &location, &mut report));
+        for (l, line) in page.lines.iter().enumerate() {
+            let location = format!("page {}, line {}", page.number, l + 1);
+            let mut text = String::new();
+            for part in &line.parts {
+                match part {
+                    Part::Legacy {
+                        codes,
+                        layout,
+                        kannada_digits,
+                    } => text.push_str(&legacy.convert(
+                        codes,
+                        *layout,
+                        *kannada_digits,
+                        &location,
+                        &mut report,
+                    )),
+                    Part::Text(t) | Part::NoTable { text: t, .. } => text.push_str(t),
+                }
+            }
+            if line.unreadable > 0 {
+                report.rows.push(not_converted(
+                    location,
+                    format!(
+                        "{} glyphs with no Unicode text, shown as U+FFFD",
+                        line.unreadable
+                    ),
+                ));
+            }
+            out.push_str(text.trim_end());
             out.push('\n');
         }
     }
@@ -99,198 +85,12 @@ fn not_converted(location: String, detail: String) -> Row {
     }
 }
 
-/// Writes lines: runs of legacy text are joined and converted together.
-struct LineWriter<'a> {
-    fonts: &'a Fonts,
-    /// For text in the `e` fonts and for text in the `k` fonts, which draw Kannada
-    /// digits.
-    latin_digits: Settings,
-    kannada_digits: Settings,
-}
-
-impl<'a> LineWriter<'a> {
-    fn new(fonts: &'a Fonts, options: Options, settings: &Settings) -> Self {
-        let with = |kannada_digits: bool| Settings {
-            direction: Direction::ToUnicode(Options {
-                kannada_digits: options.kannada_digits || kannada_digits,
-                ..options
-            }),
-            ..settings.clone()
-        };
-        LineWriter {
-            fonts,
-            latin_digits: with(false),
-            kannada_digits: with(true),
-        }
-    }
-
-    /// The line with each `/ActualText` span read: as its replacement text where
-    /// every font drawn in it is a Unicode font, or else as the pieces drawn.
-    fn expand(&self, line: &[Piece]) -> Vec<Piece> {
-        let mut out = Vec::with_capacity(line.len());
-        for piece in line {
-            let Piece::Actual { text, inner } = piece else {
-                out.push(piece.clone());
-                continue;
-            };
-            let fonts: Vec<usize> = inner
-                .iter()
-                .filter_map(|p| match p {
-                    Piece::Text { font, .. } => Some(*font),
-                    _ => None,
-                })
-                .collect();
-            let unicode = !fonts.is_empty()
-                && fonts
-                    .iter()
-                    .all(|&f| matches!(self.fonts.fonts[f].verdict, Verdict::Other));
-            if unicode {
-                out.push(Piece::Text {
-                    font: fonts[0],
-                    raw: text.clone(),
-                    mapped: None,
-                    unicode: Some((text.clone(), 0)),
-                });
-            } else {
-                out.extend(self.expand(inner));
-            }
-        }
-        out
-    }
-
-    fn write(&self, line: &[Piece], location: &str, report: &mut Report) -> String {
-        let mut out = String::new();
-        let mut legacy = String::new();
-        let mut reading = (Layout::Nudi, false);
-        let flush = |legacy: &mut String,
-                     (layout, digits): (Layout, bool),
-                     out: &mut String,
-                     report: &mut Report| {
-            if legacy.is_empty() {
-                return;
-            }
-            let settings = if digits {
-                &self.kannada_digits
-            } else {
-                &self.latin_digits
-            };
-            let converted = convert(legacy, layout, settings);
-            add_rows(report, location, &converted.issues);
-            out.push_str(&converted.text);
-            legacy.clear();
-        };
-        let mut gap = false;
-        let mut unreadable = 0;
-        let space = |gap: &mut bool, legacy: &mut String, out: &mut String| {
-            if std::mem::take(gap) {
-                if legacy.is_empty() {
-                    out.push(' ');
-                } else {
-                    legacy.push(' ');
-                }
-            }
-        };
-        for piece in &self.expand(line) {
-            let Piece::Text {
-                font,
-                raw,
-                mapped,
-                unicode,
-            } = piece
-            else {
-                gap = true;
-                continue;
-            };
-            let font = &self.fonts.fonts[*font];
-            match font.verdict {
-                Verdict::Legacy(source) => {
-                    let text = match (source, mapped) {
-                        (Source::Mapped, Some(mapped)) => Cow::Borrowed(mapped.as_str()),
-                        (Source::AcrobatCopy, Some(mapped)) => {
-                            Cow::Owned(from_acrobat_copy(mapped))
-                        }
-                        _ => Cow::Borrowed(raw.as_str()),
-                    };
-                    if text.is_empty() {
-                        continue;
-                    }
-                    let font_reading = (font.layout(), font.kannada_digits);
-                    if font_reading == reading && gap && inside_syllable(&legacy, &text, reading.0)
-                    {
-                        gap = false;
-                    }
-                    if font_reading != reading {
-                        space(&mut gap, &mut legacy, &mut out);
-                        flush(&mut legacy, reading, &mut out, report);
-                        reading = font_reading;
-                    }
-                    space(&mut gap, &mut legacy, &mut out);
-                    legacy.push_str(&text);
-                }
-                Verdict::Unreadable(_) => {
-                    space(&mut gap, &mut legacy, &mut out);
-                    flush(&mut legacy, reading, &mut out, report);
-                }
-                Verdict::Other => {
-                    let text = match unicode {
-                        Some((text, missing)) => {
-                            unreadable += missing;
-                            text
-                        }
-                        None => raw,
-                    };
-                    if text.is_empty() {
-                        continue;
-                    }
-                    space(&mut gap, &mut legacy, &mut out);
-                    flush(&mut legacy, reading, &mut out, report);
-                    out.push_str(text);
-                }
-            }
-        }
-        space(&mut gap, &mut legacy, &mut out);
-        flush(&mut legacy, reading, &mut out, report);
-        if unreadable > 0 {
-            report.rows.push(not_converted(
-                location.to_string(),
-                format!("{unreadable} glyphs with no Unicode text, shown as U+FFFD"),
-            ));
-        }
-        out.trim_end().to_string()
-    }
-}
-
-/// Whether a gap the page leaves between `legacy` and `next` falls inside a
-/// syllable: a space there would leave more problems than none, as before a sign
-/// or subscript. Only the last 2 syllables of `legacy` are converted again, since
-/// a letter drawn with several glyphs, such as Nudi's ಯ, may read as 2 when cut.
-fn inside_syllable(legacy: &str, next: &str, layout: Layout) -> bool {
-    let window = legacy.char_indices().rev().nth(31).map_or(0, |(i, _)| i);
-    let recent = &legacy[window..];
-    let starts = syllable_starts(recent, layout);
-    let Some(&from) = starts.iter().rev().nth(1).or(starts.first()) else {
-        return false;
-    };
-    let tail = &recent[from..];
-    let problems = |text: &str| {
-        let c = to_unicode(text, layout, &Options::default());
-        c.unknown.len() + c.malformed.len()
-    };
-    problems(&format!("{tail} {next}")) > problems(&format!("{tail}{next}"))
-}
-
-fn add_rows(report: &mut Report, location: &str, issues: &[Issue]) {
-    report
-        .rows
-        .extend(issues.iter().map(|i| Row::new(location.to_string(), i)));
-}
-
 #[cfg(test)]
 mod tests {
-    use super::fonts::{NO_TABLE, OTHER_LAYOUT, RENUMBERED};
     use super::*;
-    use kannadi::legacy::Options;
-    use lopdf::{dictionary, Dictionary, Object, Stream};
+    use kannadi::legacy::{Layout, Options};
+    use kannadi_flow::pdf::FontProblem;
+    use lopdf::{dictionary, Dictionary, Document, Object, Stream};
 
     /// A 1-page PDF with the given fonts and content stream.
     fn pdf(fonts: Vec<(&str, Dictionary)>, content: &[u8]) -> Vec<u8> {
@@ -339,6 +139,30 @@ mod tests {
     }
 
     const KANNADA: &[u8] = b"P\xC0\xA3\xC0\xDFq\xC0";
+
+    #[test]
+    fn a_pdf_that_needs_a_password_fails_and_writes_nothing() {
+        use lopdf::{EncryptionState, EncryptionVersion, Permissions};
+        let content = b"BT /F1 12 Tf 72 700 Td (P\xC0) Tj ET";
+        let plain = pdf(vec![("F1", simple_font("Nudi 01 e"))], content);
+        let mut doc = Document::load_mem(&plain).unwrap();
+        let id = Object::string_literal(b"0123456789abcdef");
+        doc.trailer.set("ID", vec![id.clone(), id]);
+        let state = EncryptionState::try_from(EncryptionVersion::V2 {
+            document: &doc,
+            owner_password: "owner",
+            user_password: "user",
+            key_length: 128,
+            permissions: Permissions::all(),
+        })
+        .unwrap();
+        doc.encrypt(&state).unwrap();
+        let mut bytes = Vec::new();
+        doc.save_to(&mut bytes).unwrap();
+        let settings = Settings::new(Direction::ToUnicode(Options::default()));
+        let e = convert_file(&bytes, &settings).unwrap_err();
+        assert!(format!("{e:#}").contains("needs a password"), "{e:#}");
+    }
 
     #[test]
     fn strings_overprinted_for_bold_are_read_once() {
@@ -547,7 +371,7 @@ endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n";
         let content =
             b"BT /F1 12 Tf 72 700 Td (The quick brown fox jumps over the lazy dog again) Tj ET";
         let (text, report) = run(&pdf(vec![("F1", simple_font("BRH Kannada"))], content));
-        assert_eq!(report.rows[0].detail, RENUMBERED);
+        assert_eq!(report.rows[0].detail, FontProblem::Renumbered.to_string());
         assert_eq!(text, "\n");
     }
 
@@ -1079,7 +903,7 @@ endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n";
         assert_eq!(report.rows[0].kind, Kind::NotConverted);
         assert_eq!(report.rows[0].location, "font Nudi01k");
         let (_, report) = run(&pdf(vec![("F1", simple_font("F1"))], AKLITE));
-        assert_eq!(report.rows[0].detail, OTHER_LAYOUT);
+        assert_eq!(report.rows[0].detail, FontProblem::OtherLayout.to_string());
     }
 
     /// AkliteKndPadmini text from the Repealing and Amending Act, 2003, twice,
@@ -1106,7 +930,7 @@ endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n";
             &shown("F1", MALEGALA),
         ));
         assert_eq!(text, "\n");
-        assert_eq!(report.rows[0].detail, NO_TABLE);
+        assert_eq!(report.rows[0].detail, FontProblem::NoTable.to_string());
     }
 
     #[test]
