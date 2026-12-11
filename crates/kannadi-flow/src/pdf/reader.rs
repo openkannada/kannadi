@@ -7,10 +7,10 @@ use std::rc::Rc;
 use anyhow::{Context, Result};
 use kannadi::legacy::decode_windows_1252;
 use lopdf::content::{Content, Operation};
-use lopdf::{Dictionary, Document, Encoding, Object, Stream};
+use lopdf::{Dictionary, Document, Object, Stream};
 
 use super::cmap::CMap;
-use super::encoding::{differences, glyph_codes};
+use super::encoding::{differences, glyph_codes, FontEncoding};
 use super::fonts::Fonts;
 use super::widths::Widths;
 use super::{resolve, FontLayout, LIMIT};
@@ -153,7 +153,6 @@ impl Matrix {
     }
 }
 
-/// How a font's strings become text.
 /// How a font not named as legacy gives Unicode text.
 enum UnicodeReading {
     /// A composite font and its ToUnicode map, if any. With no map, its text is lost.
@@ -163,23 +162,23 @@ enum UnicodeReading {
     Simple(Option<Rc<CMap>>),
 }
 
-struct PageFont<'d> {
+struct PageFont {
     index: usize,
     /// 1-byte fonts named as legacy: their bytes are the glyph codes.
     raw_codes: bool,
     /// Characters by code: for other 1-byte fonts with a `Differences` list, and
     /// for legacy fonts whose list names glyphs by their code.
     table: Option<Vec<char>>,
-    encoding: Option<Encoding<'d>>,
+    encoding: Option<FontEncoding>,
     cmap: Option<Rc<CMap>>,
-    /// How a font not named as legacy gives Unicode text. lopdf drops ToUnicode
-    /// entries that give more than 1 character, which Kannada conjuncts and
-    /// vowel signs need, and reads Type 3 fonts by their glyph names.
+    /// How a font not named as legacy gives Unicode text: by its ToUnicode map
+    /// first, since an encoding gives 1 character per code and Kannada conjuncts
+    /// and vowel signs need more.
     unicode: Option<UnicodeReading>,
     widths: Rc<Widths>,
 }
 
-impl PageFont<'_> {
+impl PageFont {
     fn raw(&self, bytes: &[u8]) -> String {
         if let Some(table) = &self.table {
             return bytes.iter().map(|&b| table[usize::from(b)]).collect();
@@ -189,7 +188,7 @@ impl PageFont<'_> {
         }
         self.encoding
             .as_ref()
-            .and_then(|e| Document::decode_text(e, bytes).ok())
+            .and_then(|e| e.decode(bytes))
             .unwrap_or_else(|| decode_windows_1252(bytes))
     }
 
@@ -327,7 +326,7 @@ struct PageReader<'d, 'f> {
     fonts: &'f mut Fonts,
     layout: FontLayout<'f>,
     /// By the address of the font's dictionary, since forms may reuse a name.
-    page_fonts: HashMap<usize, PageFont<'d>>,
+    page_fonts: HashMap<usize, PageFont>,
     /// Decoded forms by the address of their stream; `None` for a stream that is
     /// not a readable form.
     forms: HashMap<usize, Option<Rc<Form<'d>>>>,
@@ -555,7 +554,7 @@ impl<'d> PageReader<'d, '_> {
             .clone()
     }
 
-    fn page_font(&mut self, dict: &'d Dictionary) -> &PageFont<'d> {
+    fn page_font(&mut self, dict: &'d Dictionary) -> &PageFont {
         let key = std::ptr::from_ref(dict) as usize;
         let (doc, layout) = (self.doc, self.layout);
         let fonts = &mut *self.fonts;
@@ -567,19 +566,14 @@ impl<'d> PageReader<'d, '_> {
             let index = fonts.index(doc, dict, layout);
             let named = fonts.is_named_legacy(index);
             let raw_codes = simple && named;
-            let encoding = dict.get_font_encoding_with_limit(doc, LIMIT).ok();
-            let by_lopdf = |b: u8| {
-                let text = Document::decode_text(encoding.as_ref()?, &[b]).ok()?;
-                let mut chars = text.chars();
-                chars.next().filter(|_| chars.next().is_none())
-            };
+            let encoding = FontEncoding::of(doc, dict, fonts.cmap(doc, dict, index));
             PageFont {
                 index,
                 raw_codes,
                 table: if raw_codes {
                     glyph_codes(doc, dict)
                 } else if simple {
-                    differences(doc, dict, by_lopdf)
+                    differences(doc, dict)
                 } else {
                     None
                 },

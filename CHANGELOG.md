@@ -5,7 +5,7 @@
 ### Added
 
 - `kannadi-flow`: `pdf::read`, the PDF reader moved out of `kannadi-cli` behind a new `pdf` feature. It gives each page's lines as legacy glyph codes with their layout and text to keep, marks where a paragraph starts by the gap above a line, lists the pages and fonts it left out, and refuses a PDF that needs a password to open. `kannadi to-unicode` reads PDFs through it, with output unchanged on 7 public PDFs and the test suite.
-- `kannadi-wasm`: `readPdf(bytes)`, behind the `pdf` feature, reads a PDF into the same segments as `readWord`, with an empty line between paragraphs and pages, and lists the pages, fonts and glyphs it could not read. It throws a plain message for a PDF that needs a password, has no text layer, or has no Kannada it can read. The feature takes the module from 485 KB to 1.9 MB, so a page can load that build only when a PDF is opened.
+- `kannadi-wasm`: `readPdf(bytes)`, behind the `pdf` feature, reads a PDF into the same segments as `readWord`, with an empty line between paragraphs and pages, and lists the pages, fonts and glyphs it could not read. It throws a plain message for a PDF that needs a password, has no text layer, or has no Kannada it can read. The feature takes the module from 696 KB to 1.3 MB, so a page can load that build only when a PDF is opened. Font encodings are read from tables kept in `kannadi-flow`: lopdf looks glyph names up in 1 function of 527 KB of WebAssembly, which Node 24 runs out of memory compiling.
 
 ### Fixed
 
@@ -19,6 +19,7 @@
 - `kannadi to-nudi` keeps virama + ZWNJ in the same DOCX run as the consonant after it, so the run is written as a visible virama and not left with a stray U+200C.
 - `kannadi to-unicode` reports a PDF that needs a password to open as a failed file. It wrote an empty text file.
 - PDF: in Word documents printed through PScript5 and Ghostscript 9.06, the ಲ that each Nudi subset's ToUnicode map leaves out reads as ಲ. It read as the subset's bare code, a different one in each subset, so ಇಲಾಖೆ came out as ಇ*ಾಖೆ in one and with a control code in the others, and a short heading font fell back to its raw codes 01 to 0A, each reported as an unknown glyph. A 2018 Chikkaballapura notice goes from 149 unknown glyphs and 158 malformed syllables to 2 unknown glyphs. On 104 legacy-font PDFs from Karnataka district and state sites, unknown glyphs fall from 3,742 to 3,430 and malformed syllables from 5,815 to 5,366.
+- PDF: a `Differences` list given by reference is read, and a glyph name with no known character leaves only its own code to the base encoding. Both made the whole font read on StandardEncoding.
 - PDF: in a font named as legacy, raw text whose visible characters are all control codes counts as renumbered, so a font whose map cannot be completed is reported as renumbered and its control codes are not written out as glyphs.
 
 - Kan-Eng: code 9A reads as ಗಿ, a second code of the glyph at 7B. It read as ಗ, so words such as ಖಾಸಗಿ and ಮಾನಸಿಕವಾಗಿ lost their ಿ with no report. Kan-EngPraja draws the same glyph at both codes. The encoder still writes 7B.

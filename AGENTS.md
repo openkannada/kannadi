@@ -117,7 +117,7 @@ crates/kannadi-search/  search analysis: tokens a word matches in all its spelli
 crates/kannadi-typing-wasm/  wasm-bindgen bindings for the typing engine; build.sh,
                       test/smoke.mjs (checks and per-keystroke timing)
 crates/kannadi-wasm/  wasm-bindgen bindings for the page; offsets in UTF-16 code units
-  src/pdf.rs          readPdf, behind the `pdf` feature, which adds about 1.4 MB
+  src/pdf.rs          readPdf, behind the `pdf` feature, which adds about 600 KB
   pdf.sh              builds the module with the `pdf` feature into target/pdf-web
   test/pdf.mjs        checks readPdf in that build
 web/
