@@ -738,6 +738,28 @@ mod tests {
     }
 
     #[test]
+    fn pieces_after_a_visible_virama_convert_as_the_whole() {
+        for layout in Layout::ALL {
+            for word in [
+                "ಅಕ್\u{200C}ರ್ಢವ",
+                "ಅಕ್\u{200C}ರ್ಶವ",
+                "ಅಕ್\u{200C}ಢವ",
+                "ಟ್\u{200C}ನಕಕ",
+            ] {
+                let legacy = from_unicode(word, layout).text;
+                let whole = to_unicode(&legacy, layout, &Options::default()).text;
+                let mut bounds = syllable_starts(&legacy, layout);
+                bounds.push(legacy.len());
+                let pieces: String = bounds
+                    .windows(2)
+                    .map(|w| to_unicode(&legacy[w[0]..w[1]], layout, &Options::default()).text)
+                    .collect();
+                assert_eq!(pieces, whole, "{layout} {word}");
+            }
+        }
+    }
+
+    #[test]
     fn arkavattu_moves_to_the_front() {
         assert_eq!(text(&[0x44, 0x67, 0xEF, 0xA9, 0x4C]), "ಆರ್\u{200C}ಬಿಐ");
         assert_eq!(text(&[0x50, 0xC0, 0xF0]), "ರ್ಕ");
