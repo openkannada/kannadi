@@ -114,19 +114,29 @@ impl Fonts {
         )
     }
 
-    /// The font's ToUnicode map, read once per document.
-    pub fn cmap(&mut self, doc: &Document, dict: &Dictionary) -> Option<Rc<CMap>> {
+    /// The ToUnicode map of font `index`, read once per document. For a font named
+    /// as legacy, the code [`CMap::restore_af`] finds is read as AF.
+    pub fn cmap(&mut self, doc: &Document, dict: &Dictionary, index: usize) -> Option<Rc<CMap>> {
         let key = std::ptr::from_ref(dict) as usize;
-        self.cmaps
-            .entry(key)
-            .or_insert_with(|| {
-                let stream = resolve(doc, dict.get(b"ToUnicode").ok()?)?
-                    .as_stream()
-                    .ok()?;
-                let bytes = stream.decompressed_content_with_limit(LIMIT).ok()?;
-                Some(Rc::new(CMap::parse(&bytes))).filter(|m| !m.is_empty())
-            })
-            .clone()
+        if let Some(cmap) = self.cmaps.get(&key) {
+            return cmap.clone();
+        }
+        let drawn = if self.fonts[index].named.is_some() {
+            self.widths(doc, dict).drawn()
+        } else {
+            Vec::new()
+        };
+        let cmap = (|| {
+            let stream = resolve(doc, dict.get(b"ToUnicode").ok()?)?
+                .as_stream()
+                .ok()?;
+            let bytes = stream.decompressed_content_with_limit(LIMIT).ok()?;
+            let mut cmap = CMap::parse(&bytes);
+            cmap.restore_af(&drawn);
+            Some(Rc::new(cmap)).filter(|m| !m.is_empty())
+        })();
+        self.cmaps.insert(key, cmap.clone());
+        cmap
     }
 
     pub fn add_text(&mut self, index: usize, raw: &str, mapped: Option<&str>) {
@@ -157,7 +167,8 @@ impl Fonts {
                         && !looks_legacy(&font.text));
                 // Akruti draws letters at codes renumbered text uses for symbols, so
                 // short text that reads with no problems is taken as it is.
-                let raw_usable = raw.short() && (raw.flawless() || !renumbered);
+                let raw_usable = raw.short()
+                    && (raw.flawless() || !(renumbered || only_control_codes(&font.text)));
                 if raw.clean() || (raw_usable && !mapped_usable) {
                     Verdict::Legacy(Source::Raw)
                 } else if mapped_usable {
@@ -306,6 +317,15 @@ pub fn from_acrobat_copy(text: &str) -> String {
     text.chars().map(|c| acrobat_code(c).unwrap_or(c)).collect()
 }
 
+/// Whether all visible characters are control codes, as in a legacy font renumbered
+/// from 1, since no legacy layout has a glyph below 0x20. Ghostscript 9.24 subsets
+/// keep most codes and move a few glyphs below 0x20, so text with only some
+/// control codes does not count.
+fn only_control_codes(text: &str) -> bool {
+    let mut visible = text.chars().filter(|c| !c.is_whitespace()).peekable();
+    visible.peek().is_some() && visible.all(|c| c.is_ascii_control())
+}
+
 /// Whether at least 3 in 10 visible characters are Windows-1252 characters above
 /// ASCII, as in legacy Kannada and rarely in other text.
 pub fn looks_legacy(text: &str) -> bool {
@@ -333,6 +353,14 @@ mod tests {
             "Contact info@kar.nic.in for forms #12 and the annexure",
         ] {
             assert!(!looks_renumbered(text), "{text}");
+        }
+    }
+
+    #[test]
+    fn only_text_made_of_control_codes_counts_as_renumbered_from_1() {
+        assert!(only_control_codes("\u{1}\u{2}\u{3}\u{4}\u{5}\t\n \u{1}"));
+        for text in ["\u{0}¸ÀAeÉ\u{1} 4.00", "Name:\tRamesh\r\n", " \n", ""] {
+            assert!(!only_control_codes(text), "{text:?}");
         }
     }
 

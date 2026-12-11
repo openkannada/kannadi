@@ -18,6 +18,8 @@
 - `syllable_starts` no longer offers a split between a visible virama and the consonant after it, where the ZWNJ depends on both sides, including an arkavattu typed after that consonant.
 - `kannadi to-nudi` keeps virama + ZWNJ in the same DOCX run as the consonant after it, so the run is written as a visible virama and not left with a stray U+200C.
 - `kannadi to-unicode` reports a PDF that needs a password to open as a failed file. It wrote an empty text file.
+- PDF: in Word documents printed through PScript5 and Ghostscript 9.06, the ಲ that each Nudi subset's ToUnicode map leaves out reads as ಲ. It read as the subset's bare code, a different one in each subset, so ಇಲಾಖೆ came out as ಇ*ಾಖೆ in one and with a control code in the others, and a short heading font fell back to its raw codes 01 to 0A, each reported as an unknown glyph. A 2018 Chikkaballapura notice goes from 149 unknown glyphs and 158 malformed syllables to 2 unknown glyphs. On 104 legacy-font PDFs from Karnataka district and state sites, unknown glyphs fall from 3,742 to 3,430 and malformed syllables from 5,815 to 5,366.
+- PDF: in a font named as legacy, raw text whose visible characters are all control codes counts as renumbered, so a font whose map cannot be completed is reported as renumbered and its control codes are not written out as glyphs.
 
 - Kan-Eng: code 9A reads as ಗಿ, a second code of the glyph at 7B. It read as ಗ, so words such as ಖಾಸಗಿ and ಮಾನಸಿಕವಾಗಿ lost their ಿ with no report. Kan-EngPraja draws the same glyph at both codes. The encoder still writes 7B.
 

@@ -88,6 +88,27 @@ impl CMap {
         self.map.is_empty()
     }
 
+    /// Reads as AF the 1 code of a renumbered legacy subset that `drawn` holds
+    /// and the map lacks. Word documents printed through PScript5 and Ghostscript
+    /// 9.06 leave the glyph at AF, ಲ in Nudi, out of each such map. The codes
+    /// must start below 0x20, where no legacy layout has a glyph, the map must
+    /// have entries, only 1-byte codes, and none that gives U+00AF already.
+    pub fn restore_af(&mut self, drawn: &[u8]) {
+        let renumbered = drawn.iter().min().is_some_and(|&c| c < 0x20);
+        let one_byte = self.lengths[1..].iter().all(|&n| !n);
+        if self.map.is_empty()
+            || !renumbered
+            || !one_byte
+            || self.map.values().any(|t| t == "\u{AF}")
+        {
+            return;
+        }
+        let mut lost = drawn.iter().filter(|&&c| !self.map.contains_key(&[c][..]));
+        if let (Some(&code), None) = (lost.next(), lost.next()) {
+            self.insert(vec![code], "\u{AF}".into());
+        }
+    }
+
     /// The text of a shown string, reading the longest known code at each point.
     /// Bytes with no code are read as Windows-1252.
     pub fn decode(&self, bytes: &[u8]) -> String {
@@ -291,6 +312,39 @@ mod tests {
             2 beginbfrange <2C> <2D> <00C0> <30> <31> [<00A3> <00DF>] endbfrange";
         let cmap = CMap::parse(source);
         assert_eq!(cmap.decode(b")*,-01\xFF"), "CPÀÁ£ßÿ");
+    }
+
+    /// The Nudi05e subset of a 2018 Chikkaballapura tourism notice draws ಲ at
+    /// code 2A, which its map leaves out; here codes 01 to 03 map to E, Á, S.
+    #[test]
+    fn the_1_drawn_code_a_renumbered_map_lacks_is_af() {
+        let source = b"3 beginbfchar <01> <0045> <02> <00C1> <03> <0053> endbfchar";
+        let mut cmap = CMap::parse(source);
+        cmap.restore_af(&[1, 2, 3, 0x2A]);
+        assert_eq!(cmap.decode(b"\x01\x2A\x02\x03"), "E\u{AF}ÁS");
+
+        for (drawn, why) in [
+            (&[1, 2, 3, 0x2A, 0x2B][..], "2 codes are lost"),
+            (&[1, 2, 3], "no code is lost"),
+        ] {
+            let mut cmap = CMap::parse(source);
+            cmap.restore_af(drawn);
+            assert_eq!(cmap.get(b"\x2A"), None, "{why}");
+        }
+        let mut from_bang =
+            CMap::parse(b"3 beginbfchar <21> <0045> <22> <00C1> <23> <0053> endbfchar");
+        from_bang.restore_af(&[0x21, 0x22, 0x23, 0x2A]);
+        assert_eq!(from_bang.get(b"\x2A"), None, "the codes start at !");
+        let mut has_af = CMap::parse(b"2 beginbfchar <01> <00AF> <02> <00C1> endbfchar");
+        has_af.restore_af(&[1, 2, 0x2A]);
+        assert_eq!(has_af.get(b"\x2A"), None, "a code gives U+00AF already");
+        let mut empty = CMap::parse(b"");
+        empty.restore_af(&[1]);
+        assert!(empty.is_empty(), "the map has no entries");
+        let mut two_byte =
+            CMap::parse(b"3 beginbfchar <01> <0045> <02> <00C1> <0003> <0053> endbfchar");
+        two_byte.restore_af(&[1, 2, 0x2A]);
+        assert_eq!(two_byte.get(b"\x2A"), None, "the map has 2-byte codes");
     }
 
     #[test]

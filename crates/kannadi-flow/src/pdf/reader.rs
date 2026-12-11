@@ -584,13 +584,17 @@ impl<'d> PageReader<'d, '_> {
                     None
                 },
                 encoding,
-                cmap: if named { fonts.cmap(doc, dict) } else { None },
+                cmap: if named {
+                    fonts.cmap(doc, dict, index)
+                } else {
+                    None
+                },
                 unicode: if named {
                     None
                 } else if simple {
-                    Some(UnicodeReading::Simple(fonts.cmap(doc, dict)))
+                    Some(UnicodeReading::Simple(fonts.cmap(doc, dict, index)))
                 } else {
-                    Some(UnicodeReading::Composite(fonts.cmap(doc, dict)))
+                    Some(UnicodeReading::Composite(fonts.cmap(doc, dict, index)))
                 },
                 widths: fonts.widths(doc, dict),
             }

@@ -59,6 +59,18 @@ impl Widths {
         }
     }
 
+    /// The codes of a 1-byte font that have a width above 0.
+    pub fn drawn(&self) -> Vec<u8> {
+        match self {
+            Widths::Simple { first, widths } => (*first..=255)
+                .zip(widths)
+                .filter(|&(_, &w)| w > 0.0)
+                .filter_map(|(code, _)| u8::try_from(code).ok())
+                .collect(),
+            Widths::Cid { .. } => Vec::new(),
+        }
+    }
+
     /// The advance of a shown string, in thousandths of the font size.
     pub fn advance(&self, bytes: &[u8]) -> f32 {
         match self {
