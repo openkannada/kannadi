@@ -5,12 +5,15 @@
 //!
 //! ```text
 //! vowel akshara      = Vowel (VowelSign | Nukta | Modifier)*
+//!                    | Vowel Virama consonant akshara
 //! cluster part       = Consonant Nukta* Virama ZWJ? | ರ ZWJ Virama ZWJ?
 //! consonant akshara  = cluster part* Consonant Nukta* VowelSign* Modifier*
 //!                    | cluster part* (Consonant Nukta* | ರ ZWJ) Virama (ZWNJ | ZWJ)?
 //! ```
 //!
 //! A virama followed by ZWNJ always ends the akshara, so ಡ್‌ಗೆ splits as ಡ್‌ + ಗೆ.
+//! A vowel letter with a virama and a consonant is 1 akshara, as fonts draw it: ಆ್ಯ,
+//! ಆ with the subscript ಯ, spells the English vowel of ಆ್ಯಸಿಡ್.
 //! A ZWJ between ರ and the virama, as in ಕಾರ‍್ಯ (section 12.8 of the Unicode
 //! Standard), keeps the cluster together.
 //! Characters outside the Kannada block become one segment each, together with
@@ -21,6 +24,9 @@
 use unicode_normalization::UnicodeNormalization;
 
 use crate::chars::{class, Class, NAKAARA_POLLU};
+
+/// ಆ with the subscript ಯ, the one vowel letter with a subscript that is well formed.
+pub(crate) const AA_YA: &str = "ಆ\u{0CCD}ಯ";
 
 /// What kind of segment an [`Akshara`] is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,8 +55,8 @@ impl Akshara<'_> {
     }
 
     /// True unless the segment holds a mark that cannot attach where it is:
-    /// a sign after a space, digit or Latin letter, a vowel sign or nukta on a
-    /// vowel letter, or 2 vowel signs on 1 consonant. A vowel sign typed in its
+    /// a sign after a space, digit or Latin letter, a vowel sign, nukta or
+    /// subscript on a vowel letter other than ಆ್ಯ, or 2 vowel signs on 1 consonant. A vowel sign typed in its
     /// canonical parts, such as ೆ + ೕ for ೇ, counts as 1.
     ///
     /// ```
@@ -65,7 +71,12 @@ impl Akshara<'_> {
         let marks = || self.text.chars().filter(|&c| class(c).is_mark());
         match self.kind {
             AksharaKind::Other => marks().next().is_none(),
-            AksharaKind::Vowel => marks().all(|c| class(c) == Class::Modifier),
+            AksharaKind::Vowel => {
+                let rest = self.text.strip_prefix(AA_YA).unwrap_or(self.text);
+                rest.chars()
+                    .filter(|&c| class(c).is_mark())
+                    .all(|c| class(c) == Class::Modifier)
+            }
             AksharaKind::Consonant => {
                 self.text
                     .nfc()
@@ -148,7 +159,17 @@ impl<'a> Iterator for Aksharas<'a> {
         cur.bump();
         let kind = match class(first) {
             Class::Vowel => {
-                cur.eat_while(|c| matches!(c, Class::VowelSign | Class::Nukta | Class::Modifier));
+                if cur.peek_class() == Some(Class::Virama)
+                    && cur.peek_second_class() == Some(Class::Consonant)
+                {
+                    cur.bump();
+                    cur.bump();
+                    consonant_cluster(&mut cur);
+                } else {
+                    cur.eat_while(|c| {
+                        matches!(c, Class::VowelSign | Class::Nukta | Class::Modifier)
+                    });
+                }
                 AksharaKind::Vowel
             }
             Class::Consonant => {
@@ -223,6 +244,17 @@ mod tests {
     fn vowel_akshara_takes_modifiers() {
         assert_eq!(split("ಅಂಗ"), ["ಅಂ", "ಗ"]);
         assert_eq!(split("ಓಃ"), ["ಓಃ"]);
+    }
+
+    #[test]
+    fn a_vowel_letter_keeps_its_subscript() {
+        assert_eq!(split("ಆ್ಯಸಿಡ್"), ["ಆ್ಯ", "ಸಿ", "ಡ್"]);
+        assert_eq!(split("ಆ್ಯಂಗಲ್"), ["ಆ್ಯಂ", "ಗ", "ಲ್"]);
+        assert_eq!(split("ಅ್"), ["ಅ", "್"]);
+        assert_eq!(
+            well_formed("ಆ್ಯ ಆ್ಯಂ ಆ್ಯಾ ಅ್ಯ ಆ್ಕ"),
+            [true, true, true, true, false, true, false, true, false]
+        );
     }
 
     #[test]
