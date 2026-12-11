@@ -439,13 +439,33 @@ endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n";
 
     #[test]
     fn a_font_not_named_as_legacy_keeps_its_lost_code_unread() {
-        let (doc, font) = subset_without_la("RDZRPI+Arial", &[]);
+        let (doc, mut font) = subset_without_la("RDZRPI+Arial", &[]);
+        // Without an encoding its codes would be read by the map, which gives Nudi codes.
+        font.set("Encoding", "WinAnsiEncoding");
         let content = format!(
             "BT /F1 12 Tf 72 700 Td ({}) Tj ET",
             DEPARTMENT_DISTRICT.repeat(3)
         );
         let (text, _) = run(&pdf_with_objects(doc, vec![font], content.as_bytes()));
         assert!(text.starts_with("E\u{FFFD}ÁSÉ"), "{text:?}");
+    }
+
+    #[test]
+    fn a_font_with_no_encoding_is_judged_by_its_map() {
+        let (doc, font) = subset_without_la("RDZRPI+Arial", &[]);
+        let content = format!(
+            "BT /F1 12 Tf 72 700 Td ({}) Tj ET",
+            DEPARTMENT_DISTRICT.repeat(3)
+        );
+        let (_, report) = run(&pdf_with_objects(doc, vec![font], content.as_bytes()));
+        assert!(
+            report
+                .rows
+                .iter()
+                .any(|r| r.detail.contains("looks like legacy Kannada")),
+            "{:?}",
+            report.rows
+        );
     }
 
     #[test]

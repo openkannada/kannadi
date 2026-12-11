@@ -12,7 +12,7 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 
 [features]
-# readPdf, which adds about 1.4 MB to the module.
+# readPdf, which adds about 600 KB to the module.
 pdf = ["kannadi-flow/pdf"]
 
 [dependencies]
