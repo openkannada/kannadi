@@ -8,7 +8,7 @@ use crate::akshara::{aksharas, Akshara, AksharaKind};
 use crate::chars::{class, Class, VIRAMA, ZWJ, ZWNJ};
 use crate::numerals::to_ascii_digit;
 
-use super::table::{file_name, rows, Entry, Prefer};
+use super::table::{file_name, rows, subscripts, Entry, Prefer};
 use super::{is_passthrough, repeats_a_modifier, unaspirated, windows_1252_byte, Layout};
 
 /// A character [`from_unicode`] could not encode.
@@ -163,16 +163,12 @@ struct Glyphs {
     kannada_digits: bool,
     /// First characters of all glyph codes; anything else passes through decoding.
     key_starts: HashSet<char>,
+    subscripts: &'static [char],
 }
 
 impl Glyphs {
-    /// True if the layout draws `c` as a subscript in any context. A subscript with
-    /// only conditional glyphs, such as one written after another subscript, may have
-    /// none to write, so it does not count.
     fn has_subscript(&self, c: char) -> bool {
-        self.ottus
-            .get(&c)
-            .is_some_and(|o| o.iter().any(|choice| choice.prefer == Prefer::Otherwise))
+        self.subscripts.contains(&c)
     }
 }
 
@@ -185,7 +181,10 @@ fn glyphs(layout: Layout) -> &'static Glyphs {
 /// Indexes a layout's table by meaning.
 fn build(layout: Layout) -> Glyphs {
     let file = file_name(layout);
-    let mut g = Glyphs::default();
+    let mut g = Glyphs {
+        subscripts: subscripts(layout),
+        ..Glyphs::default()
+    };
     for row in rows(layout) {
         if row.prefer == Prefer::Read {
             continue;
@@ -326,7 +325,7 @@ impl Parts {
                 _ if c == ZWNJ
                     && n + 1 == chars.len()
                     && before_subscript
-                    && class_at(n.wrapping_sub(1)) == Some(Class::Virama) => {}
+                    && n.checked_sub(1).and_then(class_at) == Some(Class::Virama) => {}
                 _ => parts.other.push((i, c)),
             }
         }
@@ -724,6 +723,23 @@ mod tests {
             assert_ne!(e.text, from_unicode("ಕಾರ್ಯ", layout).text, "{layout}");
             let back = to_unicode(&e.text, layout, &Options::default());
             assert_eq!(back.text, "ಕಾರ\u{200D}್ಯ", "{layout}");
+        }
+    }
+
+    #[test]
+    fn a_visible_virama_before_an_arkavattu_round_trips() {
+        for layout in Layout::ALL {
+            for word in [
+                "ಅಕ್\u{200C}ರ್ಢವ",
+                "ಅಕ್\u{200C}ರ್ಶವ",
+                "ಅಕ್\u{200C}ರ್ಖವ",
+                "ಅಕ್\u{200C}ರ್ಕವ",
+            ] {
+                let e = from_unicode(word, layout);
+                assert!(e.is_clean(), "{layout} {word}: {e:?}");
+                let back = to_unicode(&e.text, layout, &Options::default());
+                assert_eq!(back.text, word, "{layout}");
+            }
         }
     }
 

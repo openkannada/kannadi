@@ -4,11 +4,11 @@ use std::sync::OnceLock;
 
 use unicode_normalization::{is_nfc_quick, IsNormalized, UnicodeNormalization};
 
-use crate::chars::{class, Class, ANUSVARA, VIRAMA, ZWJ, ZWNJ};
+use crate::chars::{class, is_consonant, Class, ANUSVARA, VIRAMA, ZWJ, ZWNJ};
 use crate::lookup::Lookup;
 use crate::numerals::to_kannada_digit;
 
-use super::table::{rows, Entry, Prefer};
+use super::table::{rows, subscripts, Entry};
 use super::{aspirated, is_passthrough, is_unicode_kannada, repeats_a_modifier, Layout};
 
 /// Settings for [`to_unicode`].
@@ -244,7 +244,7 @@ impl Tally {
 /// order, always including 0 for text that is not empty. Text split only at
 /// these offsets converts piece by piece the same way as whole, apart from a zero
 /// typed for ಂ at a split. Signs, subscripts and other marks start a piece only at
-/// offset 0, and neither does a letter after a visible virama that may need a ZWNJ.
+/// offset 0, and neither does a consonant right after a visible virama, which may need a ZWNJ.
 ///
 /// ```
 /// use kannadi::legacy::{syllable_starts, Layout};
@@ -262,13 +262,11 @@ pub fn syllable_starts(text: &str, layout: Layout) -> Vec<usize> {
             .lookup
             .longest_match(chars[i..].iter().map(|&(_, c)| c))
         {
-            // A visible virama before this letter may need a ZWNJ, which only the
-            // whole text shows.
+            // A visible virama before this consonant may need a ZWNJ, which only the
+            // whole syllable shows: a mahaprana stroke or an arkavattu comes after it.
             Some((Entry::Letter(l) | Entry::Base(l), len)) => {
-                let after_virama = virama
-                    && l.chars()
-                        .next()
-                        .is_some_and(|c| table.subscripts.contains(&c));
+                let after_virama =
+                    std::mem::take(&mut virama) && l.chars().next().is_some_and(is_consonant);
                 (!after_virama, len)
             }
             Some((entry, len)) => {
@@ -306,8 +304,7 @@ struct Table {
     /// Vowel sign parts and the sign they make together, from rows that key 1 sign
     /// on 2 or more sign glyphs; they join even with other glyphs typed between.
     joins: Vec<(String, String)>,
-    /// Consonants the layout draws as a subscript with a glyph of their own.
-    subscripts: Vec<char>,
+    subscripts: &'static [char],
 }
 
 fn table(layout: Layout) -> &'static Table {
@@ -319,13 +316,7 @@ fn table(layout: Layout) -> &'static Table {
 fn build(layout: Layout) -> Table {
     let mut lookup = Lookup::new();
     let mut multi = Vec::new();
-    let mut subscripts = Vec::new();
     for row in rows(layout) {
-        if let Entry::Ottu(consonants, None) = &row.entry {
-            if let ([c], Prefer::Otherwise) = (consonants.as_slice(), &row.prefer) {
-                subscripts.push(*c);
-            }
-        }
         if row.key.chars().count() > 1 {
             if let Entry::Sign(sign) = &row.entry {
                 multi.push((row.key.clone(), sign.clone()));
@@ -347,7 +338,7 @@ fn build(layout: Layout) -> Table {
     Table {
         lookup,
         joins,
-        subscripts,
+        subscripts: subscripts(layout),
     }
 }
 
@@ -471,8 +462,13 @@ impl Writer {
             // a subscript shows on the page, which Unicode spells virama + ZWNJ
             // (section 12.8, "Explicit Virama"). Before a consonant with no subscript
             // glyph it is the only way to type the conjunct, so it reads as one. The
-            // consonant is known only now, after any mahaprana stroke.
-            let head = self.syllable.letter.chars().next();
+            // consonant is known only now, after any mahaprana stroke, and an
+            // arkavattu puts ರ first.
+            let head = if self.syllable.arka {
+                Some('ರ')
+            } else {
+                self.syllable.letter.chars().next()
+            };
             if after_virama && head.is_some_and(|c| self.table.subscripts.contains(&c)) {
                 self.out.push(ZWNJ);
             }
@@ -736,6 +732,9 @@ mod tests {
     fn no_split_point_between_a_visible_virama_and_a_full_consonant() {
         let gazette = decode_windows_1252(&[0x6D, 0xEF, 0xA3, 0xC0, 0x20, 0xA3, 0xC0]);
         assert_eq!(syllable_starts(&gazette, Layout::Nudi), [0, 7, 8]);
+        // ಟ್‌ನಕಕ: only the ನ right after the virama joins the piece before.
+        let word = decode_windows_1252(&[0x6D, 0xEF, 0xA3, 0xC0, 0x50, 0xC0, 0x50, 0xC0]);
+        assert_eq!(syllable_starts(&word, Layout::Nudi), [0, 7, 10]);
     }
 
     #[test]

@@ -247,6 +247,23 @@ mod tests {
     }
 
     #[test]
+    fn a_visible_virama_at_a_run_end_writes_with_the_next_run() {
+        let body = "<w:p><w:r><w:t>ಗೆಜೆಟ್\u{200C}</w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t>ನ</w:t></w:r></w:p>";
+        let (nudi, report) =
+            convert_file(&docx(body, None), &Settings::new(Direction::ToNudi)).unwrap();
+        assert!(report.is_empty(), "{:?}", report.rows);
+        let (xml, _) = run(&docx(body, None), Direction::ToNudi);
+        assert!(!xml.contains('\u{200C}'), "{xml}");
+        let (back, _) = run(&nudi, to_unicode());
+        let text: String = back
+            .split("<w:t")
+            .skip(1)
+            .map(|t| &t[t.find('>').unwrap() + 1..t.find("</w:t>").unwrap()])
+            .collect();
+        assert_eq!(text, "ಗೆಜೆಟ್\u{200C}ನ");
+    }
+
+    #[test]
     fn round_trip_through_nudi() {
         let body = "<w:p><w:r><w:t>ಕನ್ನಡ ನಾಡು, ಸ್ತ್ರೀ</w:t></w:r></w:p>";
         let (nudi, _) = convert_file(&docx(body, None), &Settings::new(Direction::ToNudi)).unwrap();
