@@ -1,7 +1,7 @@
 //! PDF files read for their text, behind the `pdf` feature.
 
 use kannadi::legacy;
-use kannadi_flow::pdf::{Pdf, Problem};
+use kannadi_flow::pdf::{FontProblem, Pdf, Problem};
 use kannadi_flow::Part;
 use wasm_bindgen::prelude::*;
 
@@ -11,16 +11,18 @@ use crate::WordText;
 /// [`kannadi_flow::pdf::read`] does for the `kannadi` command: lines in the
 /// order the pages draw them, an empty line between paragraphs and between
 /// pages, and no spaces at the end of a line. Text in fonts that cannot be read
-/// is left out.
+/// is left out and listed in `skippedFonts`.
 ///
 /// # Errors
 ///
 /// Throws for a file that is not a readable PDF, and with these messages:
 ///
 /// - "the PDF is encrypted and needs a password to open"
-/// - "the PDF has no text layer; its pages may be scanned images, which need OCR"
 /// - "the PDF's Kannada text is in fonts that cannot be read", when the only
 ///   Kannada was in such fonts
+/// - "the PDF's text is in fonts with no character map, so it cannot be read"
+/// - "the PDF's pages could not be read"
+/// - "the PDF has no text layer; its pages may be scanned images, which need OCR"
 /// - "the PDF has no Kannada text"
 #[wasm_bindgen(js_name = readPdf)]
 pub fn read_pdf(bytes: &[u8]) -> Result<WordText, JsError> {
@@ -29,16 +31,37 @@ pub fn read_pdf(bytes: &[u8]) -> Result<WordText, JsError> {
 
 fn pdf_text(bytes: &[u8]) -> Result<WordText, String> {
     let pdf = kannadi_flow::pdf::read(bytes, &legacy::font_layout).map_err(|e| format!("{e:#}"))?;
-    let text = segments(&pdf);
+    let mut text = segments(&pdf);
+    let mut unmapped_font = false;
+    let mut kannada_font = false;
+    for problem in &pdf.problems {
+        match problem {
+            Problem::Page { number, .. } => {
+                if text.problem_pages.last() != Some(number) {
+                    text.problem_pages.push(*number);
+                }
+            }
+            Problem::Font { name, reason } => {
+                kannada_font |= reason.is_kannada();
+                unmapped_font |= *reason == FontProblem::RenumberedSubset;
+                text.skipped_fonts.push(name.clone());
+            }
+            _ => {}
+        }
+    }
     if has_kannada(&text) {
         return Ok(text);
     }
-    let fonts_left_out = pdf
-        .problems
+    let letters = text
+        .texts
         .iter()
-        .any(|p| matches!(p, Problem::Font { .. }));
-    Err(if fonts_left_out {
+        .any(|t| t.chars().any(char::is_alphabetic));
+    Err(if kannada_font {
         "the PDF's Kannada text is in fonts that cannot be read"
+    } else if (unmapped_font || text.unreadable > 0) && !letters {
+        "the PDF's text is in fonts with no character map, so it cannot be read"
+    } else if text.texts.is_empty() && !text.problem_pages.is_empty() {
+        "the PDF's pages could not be read"
     } else if text.texts.is_empty() {
         "the PDF has no text layer; its pages may be scanned images, which need OCR"
     } else {
@@ -50,17 +73,19 @@ fn pdf_text(bytes: &[u8]) -> Result<WordText, String> {
 fn segments(pdf: &Pdf) -> WordText {
     let mut out = WordText::default();
     for page in &pdf.pages {
-        let mut first_on_page = true;
+        let mut blank = true;
         for line in &page.lines {
+            let unreadable = u32::try_from(line.unreadable).unwrap_or(u32::MAX);
+            out.unreadable = out.unreadable.saturating_add(unreadable);
+            blank |= line.starts_paragraph;
             let parts = trimmed(&line.parts);
             if parts.is_empty() {
                 continue;
             }
             if !out.texts.is_empty() {
-                let blank = first_on_page || line.starts_paragraph;
                 out.push(if blank { "\n\n" } else { "\n" }, None, false);
             }
-            first_on_page = false;
+            blank = false;
             parts.iter().for_each(|part| out.push_part(part));
         }
     }
@@ -101,17 +126,32 @@ mod tests {
 
     /// A 1-page PDF drawing `content` with `F1` set to a TrueType font named `font`.
     fn pdf(font: &str, content: &[u8]) -> Vec<u8> {
-        let mut doc = Document::with_version("1.5");
-        let pages = doc.new_object_id();
-        let font = doc.add_object(dictionary! {
-            "Type" => "Font", "Subtype" => "TrueType", "BaseFont" => font,
+        pdf_with(vec![("F1", simple_font(font))], content, None)
+    }
+
+    fn simple_font(name: &str) -> Dictionary {
+        dictionary! {
+            "Type" => "Font", "Subtype" => "TrueType", "BaseFont" => name,
             "Encoding" => "WinAnsiEncoding", "FirstChar" => 32,
             "Widths" => vec![Object::Integer(500); 224],
-        });
-        let contents = doc.add_object(Stream::new(Dictionary::new(), content.to_vec()));
+        }
+    }
+
+    fn pdf_with(fonts: Vec<(&str, Dictionary)>, content: &[u8], filter: Option<&str>) -> Vec<u8> {
+        let mut doc = Document::with_version("1.5");
+        let pages = doc.new_object_id();
+        let mut font_refs = Dictionary::new();
+        for (name, font) in fonts {
+            font_refs.set(name, doc.add_object(font));
+        }
+        let mut stream = Dictionary::new();
+        if let Some(filter) = filter {
+            stream.set("Filter", filter);
+        }
+        let contents = doc.add_object(Stream::new(stream, content.to_vec()));
         let page = doc.add_object(dictionary! {
             "Type" => "Page", "Parent" => pages, "Contents" => contents,
-            "Resources" => dictionary! { "Font" => dictionary! { "F1" => font } },
+            "Resources" => dictionary! { "Font" => font_refs },
         });
         doc.objects.insert(
             pages,
@@ -202,5 +242,78 @@ mod tests {
         assert!(pdf_text(b"not a pdf")
             .unwrap_err()
             .contains("not a readable PDF"));
+    }
+
+    #[test]
+    fn unicode_text_in_a_font_with_no_map_is_not_called_english() {
+        let font = dictionary! {
+            "Type" => "Font", "Subtype" => "Type0", "BaseFont" => "AAAAAA+NotoSansKannada",
+            "Encoding" => "Identity-H",
+            "DescendantFonts" => vec![Object::Dictionary(dictionary! {
+                "Type" => "Font", "Subtype" => "CIDFontType2", "BaseFont" => "AAAAAA+NotoSansKannada",
+                "CIDSystemInfo" => dictionary! {
+                    "Registry" => Object::string_literal("Adobe"),
+                    "Ordering" => Object::string_literal("Identity"), "Supplement" => 0,
+                },
+                "DW" => 1000,
+            })],
+        };
+        let bytes = pdf_with(
+            vec![("F1", font)],
+            b"BT /F1 12 Tf 72 700 Td <00010002> Tj ET",
+            None,
+        );
+        assert_eq!(
+            pdf_text(&bytes).unwrap_err(),
+            "the PDF's text is in fonts with no character map, so it cannot be read"
+        );
+    }
+
+    #[test]
+    fn a_page_that_cannot_be_read_is_not_called_a_scan() {
+        let bytes = pdf_with(
+            vec![("F1", simple_font("Nudi 01 e"))],
+            b"BT 72 700 Td (P\xC0) Tj /Missing 12 Tf (P\xC0) Tj ET",
+            None,
+        );
+        assert_eq!(
+            pdf_text(&bytes).unwrap_err(),
+            "the PDF's pages could not be read"
+        );
+    }
+
+    #[test]
+    fn text_left_out_is_listed() {
+        let bytes = pdf_with(
+            vec![
+                ("F1", simple_font("Nudi 01 e")),
+                ("F2", simple_font("Shree-Kan-0851")),
+            ],
+            b"BT /F1 12 Tf 72 700 Td (P\xC0\xA3\xC0\xDFq\xC0) Tj \
+              /F2 12 Tf 0 -14 Td (\xC0\xA3\xC0\xDF\xC0 \xC0\xA3\xC0\xDF\xC0) Tj \
+              /F3 12 Tf 0 -14 Td (abc) Tj ET",
+            None,
+        );
+        let text = pdf_text(&bytes).unwrap();
+        assert_eq!(text.texts, ["P\u{C0}\u{A3}\u{C0}\u{DF}q\u{C0}"]);
+        assert_eq!(text.skipped_fonts, ["Shree-Kan-0851"]);
+        assert_eq!(text.problem_pages, [1]);
+        assert_eq!(text.unreadable, 0);
+    }
+
+    #[test]
+    fn a_paragraph_break_survives_a_line_with_nothing_to_show() {
+        let bytes = pdf_with(
+            vec![
+                ("F1", simple_font("Nudi 01 e")),
+                ("F2", simple_font("Shree-Kan-0851")),
+            ],
+            b"BT /F1 12 Tf 72 700 Td (P\xC0) Tj 0 -14 Td (P\xC0) Tj \
+              /F2 12 Tf 0 -40 Td (\xC0\xA3\xC0\xDF\xC0 \xC0\xA3\xC0\xDF\xC0) Tj \
+              /F1 12 Tf 0 -14 Td (P\xC0) Tj ET",
+            None,
+        );
+        let text = pdf_text(&bytes).unwrap();
+        assert_eq!(text.texts, ["P\u{C0}", "\n", "P\u{C0}", "\n\n", "P\u{C0}"]);
     }
 }

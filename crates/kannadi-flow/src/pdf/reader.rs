@@ -50,9 +50,9 @@ pub type Line = Vec<Piece>;
 /// A page's text, and how many strings were drawn in fonts the page does not define.
 pub struct Page {
     pub lines: Vec<Line>,
-    /// For each line, the baseline on the page and the font size where its first
-    /// string starts; `None` for a line with no string.
-    pub starts: Vec<Option<(f32, f32)>>,
+    /// For each line, the baseline on the page where its first string starts;
+    /// `None` for a line with no string.
+    pub starts: Vec<Option<f32>>,
     pub lost: usize,
 }
 
@@ -85,7 +85,7 @@ pub fn read_page(
         current: None,
         last_string: None,
         saved: Vec::new(),
-        starts: HashMap::new(),
+        starts: Vec::new(),
         lost: 0,
         operations_left: MAX_OPERATIONS,
         marked: Vec::new(),
@@ -94,12 +94,10 @@ pub fn read_page(
     };
     let content = Content::decode(&content).context("reading the page's content")?;
     reader.walk(&content.operations, &resources, 0)?;
-    let starts = (0..reader.lines.len())
-        .map(|i| reader.starts.get(&i).copied())
-        .collect();
+    reader.starts.resize(reader.lines.len(), None);
     Ok(Page {
         lines: reader.lines,
-        starts,
+        starts: reader.starts,
         lost: reader.lost,
     })
 }
@@ -340,8 +338,8 @@ struct PageReader<'d, 'f> {
     last_string: Option<(usize, Vec<u8>, f32, f32)>,
     /// Fonts, sizes, leadings and transformations saved by `q`, restored by `Q`.
     saved: Vec<(Option<&'d Dictionary>, f32, f32, Matrix)>,
-    /// By line: the baseline and font size of the line's first string.
-    starts: HashMap<usize, (f32, f32)>,
+    /// By line: the baseline of the line's first string.
+    starts: Vec<Option<f32>>,
     lost: usize,
     operations_left: usize,
     /// Open marked-content sequences, each true if it began an `/ActualText`
@@ -665,9 +663,12 @@ impl<'d> PageReader<'d, '_> {
         if matches!(piece, Piece::Space) {
             self.fonts.add_text(font, " ", Some(" "));
         } else {
-            let (_, y, size) = self.pen.page_point();
             let line = self.lines.len().saturating_sub(1);
-            self.starts.entry(line).or_insert((y, size));
+            if self.starts.len() <= line {
+                self.starts.resize(line + 1, None);
+            }
+            let y = self.pen.page_y();
+            self.starts[line].get_or_insert(y);
         }
         if let Some(line) = self.lines.last_mut() {
             line.push(piece);

@@ -87,6 +87,16 @@ fn not_a_pdf_is_an_error() {
 
 /// A 1-page PDF drawing `PÀ£ÀßqÀ` (ಕನ್ನಡ) in Nudi 01 e, encrypted with these passwords.
 fn encrypted(user_password: &str) -> Vec<u8> {
+    save(encrypted_doc(user_password))
+}
+
+fn save(mut doc: Document) -> Vec<u8> {
+    let mut out = Vec::new();
+    doc.save_to(&mut out).unwrap();
+    out
+}
+
+fn encrypted_doc(user_password: &str) -> Document {
     let mut doc = Document::with_version("1.5");
     doc.trailer.set(
         "ID",
@@ -125,9 +135,7 @@ fn encrypted(user_password: &str) -> Vec<u8> {
     })
     .unwrap();
     doc.encrypt(&state).unwrap();
-    let mut out = Vec::new();
-    doc.save_to(&mut out).unwrap();
-    out
+    doc
 }
 
 #[test]
@@ -139,4 +147,17 @@ fn a_pdf_that_needs_a_password_is_refused_and_one_with_only_an_owner_password_op
     );
     let pdf = pdf::read(&encrypted(""), &font_layout).unwrap();
     assert_eq!(unicode(&pdf.pages[0].lines[0]), "ಕನ್ನಡ");
+}
+
+#[test]
+fn an_encryption_dictionary_written_in_the_trailer_is_refused() {
+    let mut doc = encrypted_doc("user");
+    let id = doc.trailer.get(b"Encrypt").unwrap().as_reference().unwrap();
+    let dict = doc.objects.remove(&id).unwrap();
+    doc.trailer.set("Encrypt", dict);
+    let e = pdf::read(&save(doc), &font_layout).unwrap_err();
+    assert!(
+        format!("{e:#}").contains("encrypted and needs a password"),
+        "{e:#}"
+    );
 }

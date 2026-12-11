@@ -11,8 +11,11 @@ wasm.initSync({ module: readFileSync(join(dir, "kannadi_wasm_bg.wasm")) });
 
 // legacy.docx exported to PDF by LibreOffice; see the README beside it.
 const pdf = wasm.readPdf(readFileSync(join(here, "../../kannadi-cli/tests/fixtures/legacy.pdf")));
-const { texts, layouts } = pdf;
+const { texts, layouts, problemPages, skippedFonts, unreadableGlyphs } = pdf;
 pdf.free();
+assert.deepEqual([...problemPages], []);
+assert.deepEqual(skippedFonts, []);
+assert.equal(unreadableGlyphs, 0);
 const options = new wasm.NudiOptions();
 const text = texts.map((t, i) => (layouts[i] ? wasm.toUnicode(t, layouts[i], options).text : t)).join("");
 options.free();

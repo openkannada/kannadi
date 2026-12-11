@@ -35,7 +35,6 @@ use lopdf::{Document, Object};
 
 use crate::Part;
 use fonts::{from_acrobat_copy, Fonts, Source, Verdict};
-pub use fonts::{NO_TABLE, OTHER_LAYOUT, RENUMBERED, RENUMBERED_SUBSET};
 use reader::{read_page, Piece};
 
 /// The layout of a font name, or `None` for a font that is not legacy.
@@ -50,6 +49,7 @@ const PARAGRAPH_GAP: f32 = 1.3;
 
 /// The text of a PDF file.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub struct Pdf {
     pub pages: Vec<Page>,
     /// What was left out, pages first in page order, then fonts.
@@ -58,6 +58,7 @@ pub struct Pdf {
 
 /// The text of 1 page.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub struct Page {
     /// The page number, from 1.
     pub number: u32,
@@ -66,6 +67,7 @@ pub struct Page {
 
 /// 1 line of text, as the page draws it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Line {
     /// Never [`Part::NoTable`]: text in a legacy font with no table is left out
     /// and its font listed in [`Pdf::problems`].
@@ -73,19 +75,64 @@ pub struct Line {
     /// How many glyphs of kept text have no Unicode text; each is U+FFFD in
     /// the parts.
     pub unreadable: usize,
-    /// The gap above the line is wider than the page's usual line spacing, or
-    /// the line starts above the last one, as a new column does.
+    /// The line's baseline is more than 1.3 times the page's median line
+    /// spacing below the last line's, or above it, as at a new column.
     pub starts_paragraph: bool,
 }
 
 /// Text left out of a [`Pdf`].
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Problem {
     /// A page that could not be read, or strings it draws in a font it does
     /// not define.
     Page { number: u32, detail: String },
-    /// A font whose text was left out, with the reason, such as [`RENUMBERED`].
-    Font { name: String, reason: &'static str },
+    /// A font whose text was left out, and why.
+    Font { name: String, reason: FontProblem },
+}
+
+/// Why a font's text was left out. `Display` gives the reason as the
+/// `kannadi` command reports it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum FontProblem {
+    /// Named as a legacy font, but its glyph codes do not follow the layout and
+    /// its ToUnicode map does not give them back.
+    Renumbered,
+    /// Looks like legacy Kannada in a layout with no table.
+    OtherLayout,
+    /// Named as a legacy font with no table, such as Shree-Kan-0851.
+    NoTable,
+    /// Not named as legacy, with glyph codes renumbered and no usable
+    /// ToUnicode map, so its text may be in any script.
+    RenumberedSubset,
+}
+
+impl FontProblem {
+    /// Whether the font's text is known to be legacy Kannada.
+    pub fn is_kannada(self) -> bool {
+        !matches!(self, Self::RenumberedSubset)
+    }
+}
+
+impl std::fmt::Display for FontProblem {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Renumbered => {
+                "named as a legacy font, but its glyph codes do not follow the layout and its \
+                 character map does not help; the PDF maker may have renumbered them"
+            }
+            Self::OtherLayout => "looks like legacy Kannada in a layout this tool does not know",
+            Self::NoTable => {
+                "named as a legacy font whose layout this tool has no table for, such as \
+                 Shree-Kan-0851"
+            }
+            Self::RenumberedSubset => {
+                "its glyph codes were renumbered and the PDF has no usable character map, so \
+                 its text cannot be read"
+            }
+        })
+    }
 }
 
 /// Reads a PDF file. `layout` gives the layout of a font name, without its
@@ -106,7 +153,8 @@ pub fn read(bytes: &[u8], layout: &dyn Fn(&str) -> Option<Layout>) -> Result<Pdf
 #[doc(hidden)]
 pub fn read_with_limit(bytes: &[u8], layout: FontLayout, page_limit: usize) -> Result<Pdf> {
     let doc = Document::load_mem(bytes).context("not a readable PDF")?;
-    if doc.is_encrypted() {
+    // lopdf removes /Encrypt once it opens a file with an empty user password.
+    if doc.is_encrypted() || doc.trailer.has(b"Encrypt") {
         bail!("the PDF is encrypted and needs a password to open");
     }
     let mut fonts = Fonts::default();
@@ -175,9 +223,9 @@ fn resolve<'a>(doc: &'a Document, object: &'a Object) -> Option<&'a Object> {
 /// For each line, whether it starts a paragraph, from where each line starts:
 /// its baseline drops further below the last line's than [`PARAGRAPH_GAP`] times
 /// the page's median drop, or it rises above it.
-fn paragraph_starts(starts: &[Option<(f32, f32)>]) -> Vec<bool> {
+fn paragraph_starts(starts: &[Option<f32>]) -> Vec<bool> {
     let drops: Vec<Option<f32>> = std::iter::once(None)
-        .chain(starts.windows(2).map(|w| Some(w[0]?.0 - w[1]?.0)))
+        .chain(starts.windows(2).map(|w| Some(w[0]? - w[1]?)))
         .collect();
     let mut down: Vec<f32> = drops
         .iter()
@@ -379,7 +427,7 @@ mod tests {
 
     #[test]
     fn paragraphs_start_after_a_wide_gap_or_where_a_line_rises() {
-        let at = |y: f32| Some((y, 12.0));
+        let at = Some;
         let starts = [
             at(700.0),
             at(686.0),
@@ -400,10 +448,7 @@ mod tests {
 
     #[test]
     fn lines_with_no_drop_to_measure_start_no_paragraph() {
-        assert_eq!(
-            paragraph_starts(&[Some((700.0, 12.0)), None]),
-            [false, false]
-        );
+        assert_eq!(paragraph_starts(&[Some(700.0), None]), [false, false]);
         assert!(paragraph_starts(&[]).is_empty());
     }
 }

@@ -3,11 +3,11 @@
 //! by a form feed. What the reader left out goes in the report.
 
 use anyhow::{bail, Result};
-use kannadi::legacy::Options;
 use kannadi_flow::pdf::{self, Problem};
 use kannadi_flow::Part;
 
-use crate::convert::{convert, Direction, Kind, Settings};
+use crate::convert::{Direction, Kind, Settings};
+use crate::flow_writer::LegacyConverter;
 use crate::report::{Report, Row};
 
 /// The most a single page or font stream may decompress to.
@@ -31,18 +31,11 @@ fn convert_with_limit(
         let (location, detail) = match problem {
             Problem::Page { number, detail } => (format!("page {number}"), detail),
             Problem::Font { name, reason } => (format!("font {name}"), reason.to_string()),
+            other => ("file".to_string(), format!("{other:?}")),
         };
         report.rows.push(not_converted(location, detail));
     }
-    // For text in the `e` fonts, and in the `k` fonts, which draw Kannada digits.
-    let with = |kannada_digits: bool| Settings {
-        direction: Direction::ToUnicode(Options {
-            kannada_digits: options.kannada_digits || kannada_digits,
-            ..options
-        }),
-        ..settings.clone()
-    };
-    let (latin_digits, kannada_digits) = (with(false), with(true));
+    let legacy = LegacyConverter::new(settings, options);
     let mut out = String::new();
     for (i, page) in pdf.pages.iter().enumerate() {
         if i > 0 {
@@ -56,22 +49,14 @@ fn convert_with_limit(
                     Part::Legacy {
                         codes,
                         layout,
-                        kannada_digits: digits,
-                    } => {
-                        let settings = if *digits {
-                            &kannada_digits
-                        } else {
-                            &latin_digits
-                        };
-                        let converted = convert(codes, *layout, settings);
-                        report.rows.extend(
-                            converted
-                                .issues
-                                .iter()
-                                .map(|issue| Row::new(location.clone(), issue)),
-                        );
-                        text.push_str(&converted.text);
-                    }
+                        kannada_digits,
+                    } => text.push_str(&legacy.convert(
+                        codes,
+                        *layout,
+                        *kannada_digits,
+                        &location,
+                        &mut report,
+                    )),
                     Part::Text(t) | Part::NoTable { text: t, .. } => text.push_str(t),
                 }
             }
@@ -103,8 +88,8 @@ fn not_converted(location: String, detail: String) -> Row {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kannadi::legacy::Layout;
-    use kannadi_flow::pdf::{NO_TABLE, OTHER_LAYOUT, RENUMBERED};
+    use kannadi::legacy::{Layout, Options};
+    use kannadi_flow::pdf::FontProblem;
     use lopdf::{dictionary, Dictionary, Document, Object, Stream};
 
     /// A 1-page PDF with the given fonts and content stream.
@@ -154,6 +139,30 @@ mod tests {
     }
 
     const KANNADA: &[u8] = b"P\xC0\xA3\xC0\xDFq\xC0";
+
+    #[test]
+    fn a_pdf_that_needs_a_password_fails_and_writes_nothing() {
+        use lopdf::{EncryptionState, EncryptionVersion, Permissions};
+        let content = b"BT /F1 12 Tf 72 700 Td (P\xC0) Tj ET";
+        let plain = pdf(vec![("F1", simple_font("Nudi 01 e"))], content);
+        let mut doc = Document::load_mem(&plain).unwrap();
+        let id = Object::string_literal(b"0123456789abcdef");
+        doc.trailer.set("ID", vec![id.clone(), id]);
+        let state = EncryptionState::try_from(EncryptionVersion::V2 {
+            document: &doc,
+            owner_password: "owner",
+            user_password: "user",
+            key_length: 128,
+            permissions: Permissions::all(),
+        })
+        .unwrap();
+        doc.encrypt(&state).unwrap();
+        let mut bytes = Vec::new();
+        doc.save_to(&mut bytes).unwrap();
+        let settings = Settings::new(Direction::ToUnicode(Options::default()));
+        let e = convert_file(&bytes, &settings).unwrap_err();
+        assert!(format!("{e:#}").contains("needs a password"), "{e:#}");
+    }
 
     #[test]
     fn strings_overprinted_for_bold_are_read_once() {
@@ -362,7 +371,7 @@ endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n";
         let content =
             b"BT /F1 12 Tf 72 700 Td (The quick brown fox jumps over the lazy dog again) Tj ET";
         let (text, report) = run(&pdf(vec![("F1", simple_font("BRH Kannada"))], content));
-        assert_eq!(report.rows[0].detail, RENUMBERED);
+        assert_eq!(report.rows[0].detail, FontProblem::Renumbered.to_string());
         assert_eq!(text, "\n");
     }
 
@@ -894,7 +903,7 @@ endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n";
         assert_eq!(report.rows[0].kind, Kind::NotConverted);
         assert_eq!(report.rows[0].location, "font Nudi01k");
         let (_, report) = run(&pdf(vec![("F1", simple_font("F1"))], AKLITE));
-        assert_eq!(report.rows[0].detail, OTHER_LAYOUT);
+        assert_eq!(report.rows[0].detail, FontProblem::OtherLayout.to_string());
     }
 
     /// AkliteKndPadmini text from the Repealing and Amending Act, 2003, twice,
@@ -921,7 +930,7 @@ endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n";
             &shown("F1", MALEGALA),
         ));
         assert_eq!(text, "\n");
-        assert_eq!(report.rows[0].detail, NO_TABLE);
+        assert_eq!(report.rows[0].detail, FontProblem::NoTable.to_string());
     }
 
     #[test]

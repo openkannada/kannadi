@@ -13,17 +13,12 @@ crate-type = ["cdylib", "rlib"]
 
 [features]
 # readPdf, which adds about 1.4 MB to the module.
-pdf = ["kannadi-flow/pdf", "dep:lopdf"]
+pdf = ["kannadi-flow/pdf"]
 
 [dependencies]
 kannadi.workspace = true
 kannadi-flow.workspace = true
 wasm-bindgen = "0.2.130"
-
-# lopdf draws random numbers only to encrypt, but its getrandom needs a backend to
-# build for the web.
-[target.'cfg(target_arch = "wasm32")'.dependencies]
-lopdf = { version = "0.47.0", default-features = false, features = ["wasm_js"], optional = true }
 
 [dev-dependencies]
 kannadi-flow = { workspace = true, features = ["test-files"] }

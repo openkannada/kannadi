@@ -1,6 +1,7 @@
 """Writes legacy.docx from lines of the glyph fixtures, the text kannadi should read
 from it, and the .doc, .rtf and .pdf copies LibreOffice saves from it. The PDF sets
-each legacy font in a different OFL font that LibreOffice bundles, as a machine
+each legacy font in a different font that LibreOffice bundles (OFL, and Apache
+for Caladea), as a machine
 without the legacy fonts does, so the fonts lose their names and keep their codes.
 
 Usage: python3 make-word.py [path to soffice]

@@ -11,15 +11,7 @@ use lopdf::{Dictionary, Document, Object};
 
 use super::cmap::CMap;
 use super::widths::Widths;
-use super::{resolve, FontLayout, LIMIT};
-
-pub const RENUMBERED: &str = "named as a legacy font, but its glyph codes do not follow the \
-     layout and its character map does not help; the PDF maker may have renumbered them";
-pub const OTHER_LAYOUT: &str = "looks like legacy Kannada in a layout this tool does not know";
-pub const NO_TABLE: &str = "named as a legacy font whose layout this tool has no table for, \
-     such as Shree-Kan-0851";
-pub const RENUMBERED_SUBSET: &str = "its glyph codes were renumbered and the PDF has no usable \
-     character map, so its text cannot be read";
+use super::{resolve, FontLayout, FontProblem, LIMIT};
 
 /// Which reading of a font's strings holds its legacy codes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,7 +30,7 @@ pub enum Verdict {
     Legacy(Source),
     Other,
     /// Legacy text that does not convert, for the reason given.
-    Unreadable(&'static str),
+    Unreadable(FontProblem),
 }
 
 #[derive(Debug)]
@@ -152,7 +144,7 @@ impl Fonts {
             let raw = Judgment::of(&font.text, layout);
             let renumbered = looks_renumbered(&font.text);
             font.verdict = if font.no_table && looks_legacy(&font.text) {
-                Verdict::Unreadable(NO_TABLE)
+                Verdict::Unreadable(FontProblem::NoTable)
             } else if font.named.is_some() && font.cid && is_acrobat_copy(&font.mapped) {
                 Verdict::Legacy(Source::AcrobatCopy)
             } else if font.named.is_some() {
@@ -171,7 +163,7 @@ impl Fonts {
                 } else if mapped_usable {
                     Verdict::Legacy(Source::Mapped)
                 } else {
-                    Verdict::Unreadable(RENUMBERED)
+                    Verdict::Unreadable(FontProblem::Renumbered)
                 }
             } else if looks_legacy(&font.text) {
                 let best = best_layout(&font.text);
@@ -186,17 +178,17 @@ impl Fonts {
                 } else if raw.short() {
                     Verdict::Other
                 } else {
-                    Verdict::Unreadable(OTHER_LAYOUT)
+                    Verdict::Unreadable(FontProblem::OtherLayout)
                 }
             } else if font.custom_codes && renumbered {
-                Verdict::Unreadable(RENUMBERED_SUBSET)
+                Verdict::Unreadable(FontProblem::RenumberedSubset)
             } else {
                 Verdict::Other
             };
         }
     }
 
-    pub fn skipped(&self) -> impl Iterator<Item = (&str, &'static str)> {
+    pub fn skipped(&self) -> impl Iterator<Item = (&str, FontProblem)> {
         self.fonts.iter().filter_map(|f| match f.verdict {
             Verdict::Unreadable(reason) => Some((f.name.as_str(), reason)),
             _ => None,
