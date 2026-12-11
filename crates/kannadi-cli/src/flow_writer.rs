@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use anyhow::{bail, Result};
-use kannadi::legacy::Options;
+use kannadi::legacy::{Layout, Options};
 use kannadi_flow::{Document, Part};
 
 use crate::convert::{convert, Direction, Kind, Settings};
@@ -15,9 +15,7 @@ pub fn write(doc: &Document, settings: &Settings, format: &str) -> Result<(Vec<u
     let Direction::ToUnicode(options) = settings.direction else {
         bail!("{format} files can only be converted to Unicode");
     };
-    // For text in the `e` fonts, and in the `k` fonts, which draw Kannada digits.
-    let latin_digits = with_digits(settings, options, false);
-    let kannada_digits = with_digits(settings, options, true);
+    let legacy = LegacyConverter::new(settings, options);
     let mut out = String::new();
     let mut report = Report::default();
     let mut left_out: BTreeMap<&str, usize> = BTreeMap::new();
@@ -28,22 +26,14 @@ pub fn write(doc: &Document, settings: &Settings, format: &str) -> Result<(Vec<u
                 Part::Legacy {
                     codes,
                     layout,
-                    kannada_digits: digits,
-                } => {
-                    let settings = if *digits {
-                        &kannada_digits
-                    } else {
-                        &latin_digits
-                    };
-                    let converted = convert(codes, *layout, settings);
-                    report.rows.extend(
-                        converted
-                            .issues
-                            .iter()
-                            .map(|issue| Row::new(location.clone(), issue)),
-                    );
-                    out.push_str(&converted.text);
-                }
+                    kannada_digits,
+                } => out.push_str(&legacy.convert(
+                    codes,
+                    *layout,
+                    *kannada_digits,
+                    &location,
+                    &mut report,
+                )),
                 Part::Text(text) => out.push_str(text),
                 Part::NoTable { font, text } => {
                     *left_out.entry(&doc.fonts[*font].name).or_default() += text.chars().count();
@@ -66,13 +56,50 @@ pub fn write(doc: &Document, settings: &Settings, format: &str) -> Result<(Vec<u
     Ok((out.into_bytes(), report))
 }
 
-fn with_digits(settings: &Settings, options: Options, kannada_digits: bool) -> Settings {
-    Settings {
-        direction: Direction::ToUnicode(Options {
-            kannada_digits: options.kannada_digits || kannada_digits,
-            ..options
-        }),
-        ..settings.clone()
+/// Converts the legacy parts kannadi-flow reads, with Kannada digits for text in
+/// the `k` fonts, which draw them.
+pub struct LegacyConverter {
+    latin_digits: Settings,
+    kannada_digits: Settings,
+}
+
+impl LegacyConverter {
+    pub fn new(settings: &Settings, options: Options) -> Self {
+        let with = |kannada_digits: bool| Settings {
+            direction: Direction::ToUnicode(Options {
+                kannada_digits: options.kannada_digits || kannada_digits,
+                ..options
+            }),
+            ..settings.clone()
+        };
+        Self {
+            latin_digits: with(false),
+            kannada_digits: with(true),
+        }
+    }
+
+    /// The Unicode text of `codes`, with a report row at `location` for each issue.
+    pub fn convert(
+        &self,
+        codes: &str,
+        layout: Layout,
+        kannada_digits: bool,
+        location: &str,
+        report: &mut Report,
+    ) -> String {
+        let settings = if kannada_digits {
+            &self.kannada_digits
+        } else {
+            &self.latin_digits
+        };
+        let converted = convert(codes, layout, settings);
+        report.rows.extend(
+            converted
+                .issues
+                .iter()
+                .map(|issue| Row::new(location.to_string(), issue)),
+        );
+        converted.text
     }
 }
 

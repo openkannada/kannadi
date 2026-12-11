@@ -1,6 +1,6 @@
 [package]
 name = "kannadi-flow"
-description = "Read the text and each run's font from Word 97 to 2003 .doc and RTF files, and sort the runs into legacy Kannada font text and other text"
+description = "Read the text and each run's font from Word 97 to 2003 .doc, RTF and PDF files, and sort the runs into legacy Kannada font text and other text"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,11 +8,13 @@ repository.workspace = true
 authors.workspace = true
 rust-version = "1.89"
 readme = "README.md"
-keywords = ["kannada", "doc", "rtf", "word", "nudi"]
+keywords = ["kannada", "doc", "rtf", "pdf", "nudi"]
 categories = ["parser-implementations", "text-processing", "internationalization"]
 include = ["src/**/*.rs", "README.md", "LICENSE-MIT", "LICENSE-APACHE"]
 
 [features]
+# PDF text, read with lopdf.
+pdf = ["dep:lopdf"]
 # Builds small .doc files for tests, in this crate and in kannadi-cli. Not a stable API.
 test-files = []
 
@@ -20,3 +22,12 @@ test-files = []
 anyhow = { version = "1.0.104", default-features = false }
 cfb = "0.16.0"
 kannadi.workspace = true
+lopdf = { version = "0.47.0", default-features = false, optional = true }
+
+# lopdf draws random numbers only to encrypt, but its getrandom needs a backend to
+# build for the web.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+lopdf = { version = "0.47.0", default-features = false, features = ["wasm_js"], optional = true }
+
+[package.metadata.docs.rs]
+features = ["pdf"]

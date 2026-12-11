@@ -1,6 +1,6 @@
 # Text from PDFs typeset in legacy fonts
 
-Status: `kannadi to-unicode` reads PDF files and writes their text as `NAME.pdf.txt`, with text in Nudi, Baraha ANSI, Nudi B-Akshara, Kan-Eng, Akruti and Shree-Lipi fonts converted to Unicode. This note says how it works, what was measured, and what does not work.
+Status: `kannadi to-unicode` reads PDF files and writes their text as `NAME.pdf.txt`, with text in Nudi, Baraha ANSI, Nudi B-Akshara, Kan-Eng, Akruti and Shree-Lipi fonts converted to Unicode. The reader is `kannadi_flow::pdf`, behind the crate's `pdf` feature, and `kannadi-wasm` exposes it to web pages as `readPdf`. This note says how it works, what was measured, and what does not work.
 
 ## How legacy text sits in a PDF
 
@@ -24,6 +24,7 @@ A PDF shows text with operators such as `Tj` and `TJ`, which give a string of co
 - Text in other fonts is kept as Unicode, read through the font's ToUnicode map where it has one, since lopdf drops map entries that give more than 1 character, such as ಸ್ಕಾ. A 1-byte font's other codes are read by its encoding. A composite font's codes that the map lacks, all the codes of a composite font with no map, and a 1-byte font's codes that neither the map nor the encoding gives a character for, come out as U+FFFD and are reported as `not converted` with the line, so a damaged reading never passes as clean.
 - `/ActualText` marked content, given inline in its `BDC`, replaces the glyphs drawn inside it when every font there is a Unicode font. Word gaps drawn around those glyphs are kept, and a span left open at the end of its text object is dropped, with its glyphs read as drawn. Chrome writes each conjunct this way, with the parts of the cluster left out of the ToUnicode map, and embeds variable fonts as Type 3 fonts, whose widths are read through their `FontMatrix`. Spans around legacy text are ignored.
 - Pages are separated by a form feed.
+- `readPdf` gives the same lines, with an empty line between pages and where a paragraph starts: a line whose baseline drops more than 1.3 times the page's median line spacing below the last one, or rises above it, as a new column does. Paragraphs set with no extra space between them stay joined. It lists the pages, fonts and glyphs it could not read, and throws when the PDF needs a password, has no text at all (a scan), has text only in fonts it cannot read, or has no Kannada. `readPdf` is a feature of its own because lopdf makes the module about 4 times larger, so a page can load it only when a PDF is opened.
 - A page that cannot be read, and strings drawn with no font or a font the page does not define, are reported as `not converted` with the page number. The other pages are still converted. A page may run at most 1 million operations, counting each time a form is drawn, and a ToUnicode map may take at most 131,072 entries, so a hostile file cannot hang the tool or fill memory.
 
 These fonts are reported as `not converted`, with their text left out:
