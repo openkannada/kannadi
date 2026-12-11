@@ -92,11 +92,15 @@ impl CMap {
     /// and the map lacks. Word documents printed through PScript5 and Ghostscript
     /// 9.06 leave the glyph at AF, ಲ in Nudi, out of each such map. The codes
     /// must start below 0x20, where no legacy layout has a glyph, the map must
-    /// have only 1-byte codes, and no entry may give U+00AF already.
+    /// have entries, only 1-byte codes, and none that gives U+00AF already.
     pub fn restore_af(&mut self, drawn: &[u8]) {
         let renumbered = drawn.iter().min().is_some_and(|&c| c < 0x20);
         let one_byte = self.lengths[1..].iter().all(|&n| !n);
-        if !renumbered || !one_byte || self.map.values().any(|t| t == "\u{AF}") {
+        if self.map.is_empty()
+            || !renumbered
+            || !one_byte
+            || self.map.values().any(|t| t == "\u{AF}")
+        {
             return;
         }
         let mut lost = drawn.iter().filter(|&&c| !self.map.contains_key(&[c][..]));
@@ -334,6 +338,9 @@ mod tests {
         let mut has_af = CMap::parse(b"2 beginbfchar <01> <00AF> <02> <00C1> endbfchar");
         has_af.restore_af(&[1, 2, 0x2A]);
         assert_eq!(has_af.get(b"\x2A"), None, "a code gives U+00AF already");
+        let mut empty = CMap::parse(b"");
+        empty.restore_af(&[1]);
+        assert!(empty.is_empty(), "the map has no entries");
         let mut two_byte =
             CMap::parse(b"3 beginbfchar <01> <0045> <02> <00C1> <0003> <0053> endbfchar");
         two_byte.restore_af(&[1, 2, 0x2A]);

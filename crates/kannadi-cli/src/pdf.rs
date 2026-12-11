@@ -398,7 +398,7 @@ endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n";
     /// and code 8, the ಲ glyph at AF, has a width and no entry. Code 9 has no
     /// entry and no width, as glyphs a subset keeps but never shows. `lost` leaves
     /// more codes out of the map.
-    fn subset_without_la(lost: &[u8]) -> (Document, Dictionary) {
+    fn subset_without_la(name: &str, lost: &[u8]) -> (Document, Dictionary) {
         let entries: String = ["0045", "00C1", "0053", "00C9", "0066", "00E8", "0020"]
             .iter()
             .zip(1u8..)
@@ -409,7 +409,7 @@ endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n";
         let cmap = format!("begincmap\n{count} beginbfchar\n{entries}endbfchar\nendcmap\n");
         let mut doc = Document::with_version("1.5");
         let map = doc.add_object(Stream::new(dictionary! {}, cmap.into_bytes()));
-        let mut font = simple_font("RDZRPI+Nudi05e");
+        let mut font = simple_font(name);
         font.set("FirstChar", 1);
         let mut widths = vec![Object::Integer(500); 8];
         widths.push(Object::Integer(0));
@@ -424,8 +424,9 @@ endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n";
 
     #[test]
     fn the_la_a_renumbered_map_leaves_out_is_read() {
+        // 3 words are judged by their problem rate, 1 word as short text.
         for words in [3, 1] {
-            let (doc, font) = subset_without_la(&[]);
+            let (doc, font) = subset_without_la("RDZRPI+Nudi05e", &[]);
             let content = format!(
                 "BT /F1 12 Tf 72 700 Td ({}) Tj ET",
                 DEPARTMENT_DISTRICT.repeat(words)
@@ -437,8 +438,19 @@ endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n";
     }
 
     #[test]
+    fn a_font_not_named_as_legacy_keeps_its_lost_code_unread() {
+        let (doc, font) = subset_without_la("RDZRPI+Arial", &[]);
+        let content = format!(
+            "BT /F1 12 Tf 72 700 Td ({}) Tj ET",
+            DEPARTMENT_DISTRICT.repeat(3)
+        );
+        let (text, _) = run(&pdf_with_objects(doc, vec![font], content.as_bytes()));
+        assert!(text.starts_with("E\u{FFFD}ÁSÉ"), "{text:?}");
+    }
+
+    #[test]
     fn control_codes_of_a_renumbered_font_are_never_read_as_glyphs() {
-        let (doc, font) = subset_without_la(&[6]);
+        let (doc, font) = subset_without_la("RDZRPI+Nudi05e", &[6]);
         let content = format!(
             "BT /F1 12 Tf 72 700 Td ({}) Tj ET",
             DEPARTMENT_DISTRICT.repeat(3)
