@@ -5,7 +5,7 @@ use std::sync::OnceLock;
 use unicode_normalization::UnicodeNormalization;
 
 use crate::akshara::{aksharas, Akshara, AksharaKind};
-use crate::chars::{class, Class, VIRAMA, ZWJ, ZWNJ};
+use crate::chars::{class, is_consonant, Class, VIRAMA, ZWJ, ZWNJ};
 use crate::numerals::to_ascii_digit;
 
 use super::table::{file_name, rows, subscripts, Entry, Prefer};
@@ -86,8 +86,11 @@ pub fn from_unicode(text: &str, layout: Layout) -> Encoding {
             malformed.push(offset..offset + akshara.text.len());
         }
         let next = text[offset + akshara.text.len()..].chars().next();
-        let before_subscript = next.is_some_and(|c| writer.glyphs.has_subscript(c));
-        match Parts::of(&chars, before_subscript) {
+        let explicit_virama = next.is_some_and(|c| {
+            writer.glyphs.has_subscript(c)
+                || (is_consonant(c) && akshara.text.starts_with("ರ\u{0CCD}\u{200C}"))
+        });
+        match Parts::of(&chars, explicit_virama) {
             Some(parts) => {
                 for part in parts.split_at_missing_subscript(writer.glyphs) {
                     writer.consonant(&part);
@@ -290,10 +293,11 @@ struct Parts {
 }
 
 impl Parts {
-    /// None unless `chars` starts with a consonant. `before_subscript` says whether
-    /// the next akshara starts with a consonant the layout draws as a subscript,
-    /// where a final virama + ZWNJ is written as a visible virama and reads back so.
-    fn of(chars: &[(usize, char)], before_subscript: bool) -> Option<Self> {
+    /// None unless `chars` starts with a consonant. `explicit_virama` says whether a
+    /// final virama + ZWNJ is written as a visible virama that reads back so: the
+    /// next akshara starts with a consonant the layout draws as a subscript, or
+    /// with any consonant after ರ alone, which could have been the arkavattu.
+    fn of(chars: &[(usize, char)], explicit_virama: bool) -> Option<Self> {
         if chars.first().map(|&(_, c)| class(c)) != Some(Class::Consonant) {
             return None;
         }
@@ -324,7 +328,7 @@ impl Parts {
                 }
                 _ if c == ZWNJ
                     && n + 1 == chars.len()
-                    && before_subscript
+                    && explicit_virama
                     && n.checked_sub(1).and_then(class_at) == Some(Class::Virama) => {}
                 _ => parts.other.push((i, c)),
             }

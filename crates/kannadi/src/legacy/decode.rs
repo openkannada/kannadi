@@ -461,15 +461,23 @@ impl Writer {
             // A visible virama typed before a consonant the layout could have drawn as
             // a subscript shows on the page, which Unicode spells virama + ZWNJ
             // (section 12.8, "Explicit Virama"). Before a consonant with no subscript
-            // glyph it is the only way to type the conjunct, so it reads as one. The
-            // consonant is known only now, after any mahaprana stroke, and an
-            // arkavattu puts ರ first.
+            // glyph it is the only way to type the conjunct, so it reads as one,
+            // unless it follows ರ alone, which every layout could have typed as the
+            // arkavattu. The consonant is known only now, after any mahaprana
+            // stroke, and an arkavattu puts ರ first.
             let head = if self.syllable.arka {
                 Some('ರ')
             } else {
                 self.syllable.letter.chars().next()
             };
-            if after_virama && head.is_some_and(|c| self.table.subscripts.contains(&c)) {
+            let lone_ra = self
+                .out
+                .strip_suffix("ರ\u{0CCD}")
+                .is_some_and(|rest| !rest.ends_with([VIRAMA, ZWJ]));
+            let explicit = head.is_some_and(|c| {
+                self.table.subscripts.contains(&c) || (lone_ra && is_consonant(c))
+            });
+            if after_virama && explicit {
                 self.out.push(ZWNJ);
             }
             let start = self.out.len();
@@ -695,6 +703,34 @@ mod tests {
         assert_eq!(text(&[0x67, 0xEF, 0x55, 0xCB, 0x71, 0xC0]), "ರ್\u{200C}ಗೌಡ");
         assert_eq!(text(&[0x6D, 0xEF, 0x20, 0xA3, 0xC0]), "ಟ್ ನ");
         assert_eq!(text(&[0x6D, 0xEF, 0x44]), "ಟ್ಆ");
+    }
+
+    #[test]
+    fn ra_with_a_visible_virama_keeps_a_zwnj_before_any_consonant() {
+        for layout in Layout::ALL {
+            for word in [
+                "ಕುಮಾರ್\u{200C}ಜೀ",
+                "ಸರ್\u{200C}ಹದ್ದು",
+                "ಕುಮಾರ್\u{200C}ಶೆಟ್ಟಿ",
+                "ಪರ್\u{200C}ಝ",
+            ] {
+                let e = from_unicode(word, layout);
+                if e.unencodable.iter().any(|u| u.character != '\u{200C}') {
+                    continue;
+                }
+                assert!(e.is_clean(), "{layout} {word}: {e:?}");
+                assert_eq!(
+                    to_unicode(&e.text, layout, &Options::default()).text,
+                    word,
+                    "{layout}"
+                );
+            }
+        }
+        // A subscript ರ before the virama is not the arkavattu's ರ.
+        let legacy = from_unicode("ಕ್ರ್ಢ", Layout::KanEng).text;
+        assert!(!to_unicode(&legacy, Layout::KanEng, &Options::default())
+            .text
+            .contains('\u{200C}'));
     }
 
     #[test]
