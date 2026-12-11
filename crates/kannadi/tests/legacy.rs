@@ -134,3 +134,14 @@ fn typed_back(layout: Layout) -> (usize, usize) {
     }
     (same, total)
 }
+
+#[test]
+fn the_en_dash_and_long_u_write_to_glyphs_the_fonts_draw() {
+    let nudi = from_unicode("2011–2012", Layout::Nudi);
+    assert!(nudi.is_clean(), "{nudi:?}");
+    assert_eq!(nudi.text, "2011\u{160}2012");
+    let nudi_b = from_unicode("ಊರಿನ", Layout::NudiB);
+    assert!(nudi_b.is_clean(), "{nudi_b:?}");
+    let back = to_unicode(&nudi_b.text, Layout::NudiB, &Options::default());
+    assert_eq!(back.text, "ಊರಿನ");
+}
