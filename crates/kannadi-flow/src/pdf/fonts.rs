@@ -1,5 +1,6 @@
 //! Which fonts in a PDF hold legacy text, judged once all their text is known.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -58,6 +59,10 @@ impl Font {
     pub fn layout(&self) -> Layout {
         self.read_as
     }
+
+    pub fn is_named_legacy(&self) -> bool {
+        self.named.is_some()
+    }
 }
 
 #[derive(Debug, Default)]
@@ -102,7 +107,7 @@ impl Fonts {
     }
 
     pub fn is_named_legacy(&self, index: usize) -> bool {
-        self.fonts[index].named.is_some()
+        self.fonts[index].is_named_legacy()
     }
 
     pub fn widths(&mut self, doc: &Document, dict: &Dictionary) -> Rc<Widths> {
@@ -151,7 +156,12 @@ impl Fonts {
     pub fn decide(&mut self) {
         for font in &mut self.fonts {
             let layout = font.layout();
-            let raw = Judgment::of(&from_map(&font.text), layout);
+            let raw_text = if font.is_named_legacy() {
+                from_map(&font.text)
+            } else {
+                Cow::Borrowed(font.text.as_str())
+            };
+            let raw = Judgment::of(&raw_text, layout);
             let renumbered = looks_renumbered(&font.text);
             font.verdict = if font.no_table && looks_legacy(&font.text) {
                 Verdict::Unreadable(FontProblem::NoTable)
@@ -165,7 +175,7 @@ impl Fonts {
                     || (mapped.short()
                         && mapped.flawless()
                         && looks_legacy(&mapped_text)
-                        && !looks_legacy(&font.text));
+                        && !looks_legacy(&raw_text));
                 // Akruti draws letters at codes renumbered text uses for symbols, so
                 // short text that reads with no problems is taken as it is.
                 let raw_usable = raw.short()
@@ -317,8 +327,12 @@ fn alias_code(c: char) -> Option<char> {
 }
 
 /// The legacy codes of a legacy font's text, with [`alias_code`] applied.
-pub fn from_map(text: &str) -> String {
-    text.chars().map(|c| alias_code(c).unwrap_or(c)).collect()
+pub fn from_map(text: &str) -> Cow<'_, str> {
+    if text.chars().any(|c| alias_code(c).is_some()) {
+        Cow::Owned(text.chars().map(|c| alias_code(c).unwrap_or(c)).collect())
+    } else {
+        Cow::Borrowed(text)
+    }
 }
 
 fn is_acrobat_copy(text: &str) -> bool {

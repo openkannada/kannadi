@@ -204,9 +204,7 @@ pub fn glyph_codes(doc: &Document, font: &Dictionary) -> Option<Vec<char>> {
 /// `Differences` list starts below code 32, the mark of renumbered codes; empty
 /// for any other font. `G<n>` gives code n: Acrobat Distiller names the glyphs
 /// of the Akruti TrueType fonts it converts so, and the glyph named `G112` is the
-/// font's code 112. Other names give their character, where it has a
-/// Windows-1252 code: Ghostscript keeps names such as `macron` and `mu1` in
-/// renumbered Nudi subsets.
+/// font's code 112. Other names, such as `macron`, give their Windows-1252 code.
 pub fn renumbered_codes(doc: &Document, font: &Dictionary) -> Vec<(u8, char)> {
     let list = differences_list(doc, font).unwrap_or(&[]);
     if !matches!(list.first(), Some(Object::Integer(n)) if *n < 32) {
@@ -232,7 +230,6 @@ pub fn renumbered_codes(doc: &Document, font: &Dictionary) -> Vec<(u8, char)> {
     named
 }
 
-/// The items of a simple font's `Differences` list.
 fn differences_list<'a>(doc: &'a Document, font: &'a Dictionary) -> Option<&'a [Object]> {
     let encoding = resolve(doc, font.get(b"Encoding").ok()?)?.as_dict().ok()?;
     resolve(doc, encoding.get(b"Differences").ok()?)?

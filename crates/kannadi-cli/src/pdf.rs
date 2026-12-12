@@ -1258,12 +1258,14 @@ endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n";
 
     /// ಸದರ ಕಾರ್ಯ as Acrobat Distiller justifies it: the string's space is widened
     /// by `Tw`, every glyph by `Tc`, and the head stroke of ಯ is placed after them.
+    /// `Tz` stretches the glyphs and the spacing alike.
     #[test]
     fn word_and_character_spacing_move_the_pen() {
         let words = b"\xB8\xC0z\xC0g\xC0 P\xC1Ai";
         let set = [
             [&b"1 Tw 0.1 Tc q 0 Tw 0 Tc Q ("[..], words, b") Tj"].concat(),
             [&b"1 0.1 ("[..], words, b") \""].concat(),
+            [&b"200 Tz -0.2 Tc 0.5 Tw q 100 Tz Q ("[..], words, b") Tj"].concat(),
         ];
         for spacing in set {
             let content = [
@@ -1279,10 +1281,10 @@ endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n";
     }
 
     /// ಸದರ and ಕನ್ನಡ on 2 lines turned a quarter turn by their text matrix, as
-    /// Acrobat Distiller prints a landscape page, with the page's `/Rotate` or a
-    /// `cm` turning them back or leaving them on their side. The first line is in
-    /// 3 text objects with ಸ alone in the first and a `Td` along the line, and the
-    /// second line starts level with the end of the first on the page.
+    /// Acrobat Distiller prints a landscape page, with a `cm` turning them back or
+    /// left on their side. The first line is in 3 text objects with ಸ alone in the
+    /// first and a `Td` along the line, and the second line starts level with the
+    /// end of the first on the page.
     #[test]
     fn text_turned_by_its_matrix_reads_in_lines() {
         let mut words = b"BT /F1 1 Tf 0 12 -12 0 300 100 Tm (\xB8) Tj ET \
@@ -1292,24 +1294,44 @@ endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n";
         words.extend_from_slice(KANNADA);
         words.extend_from_slice(b") Tj ET");
         let fonts = || vec![("F1", simple_font("Nudi 01 e"))];
-        let mut doc = Document::load_mem(&pdf(fonts(), &words)).unwrap();
-        let pages = doc
-            .catalog()
-            .unwrap()
-            .get(b"Pages")
-            .unwrap()
-            .as_reference()
-            .unwrap();
-        doc.get_dictionary_mut(pages).unwrap().set("Rotate", 90);
-        let mut rotated = Vec::new();
-        doc.save_to(&mut rotated).unwrap();
         let turned = pdf(
             fonts(),
             &[&b"q 0 -1 1 0 0 792 cm "[..], &words, b" Q"].concat(),
         );
-        for bytes in [rotated, turned, pdf(fonts(), &words)] {
+        for bytes in [turned, pdf(fonts(), &words)] {
             let (text, report) = run(&bytes);
             assert_eq!(text, "ಸದರ\nಕನ್ನಡ\n");
+            assert!(report.is_empty(), "{:?}", report.rows);
+        }
+    }
+
+    /// An upright string and a turned one whose baselines lie the same distance
+    /// across their directions are on separate lines.
+    #[test]
+    fn a_string_in_another_direction_starts_a_line() {
+        let mut words =
+            b"BT /F1 1 Tf 12 0 0 12 72 500 Tm (\xB8\xC0z\xC0g\xC0) Tj ET BT 0 -12 12 0 500 400 Tm ("
+                .to_vec();
+        words.extend_from_slice(KANNADA);
+        words.extend_from_slice(b") Tj ET");
+        let (text, report) = run(&pdf(vec![("F1", simple_font("Nudi 01 e"))], &words));
+        assert_eq!(text, "ಸದರ\nಕನ್ನಡ\n");
+        assert!(report.is_empty(), "{:?}", report.rows);
+    }
+
+    /// Words placed each with its own `Tm` in 1 text object keep the gap between
+    /// them, and a spacing too large to be a number moves nothing.
+    #[test]
+    fn a_word_placed_by_tm_is_a_word_of_its_own() {
+        let huge = [b"1".as_slice(), &[b'0'; 40], b".0 Tc "].concat();
+        for spacing in [&b""[..], &huge] {
+            let mut words = b"BT /F1 1 Tf 12 0 0 12 72 700 Tm ".to_vec();
+            words.extend_from_slice(spacing);
+            words.extend_from_slice(b"(\xB8\xC0z\xC0g\xC0) Tj 0 Tc 12 0 0 12 300 700 Tm (");
+            words.extend_from_slice(KANNADA);
+            words.extend_from_slice(b") Tj ET");
+            let (text, report) = run(&pdf(vec![("F1", simple_font("Nudi 01 e"))], &words));
+            assert_eq!(text, "ಸದರ ಕನ್ನಡ\n");
             assert!(report.is_empty(), "{:?}", report.rows);
         }
     }

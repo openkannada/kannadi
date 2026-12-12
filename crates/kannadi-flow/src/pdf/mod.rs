@@ -27,6 +27,8 @@ mod fonts;
 mod reader;
 mod widths;
 
+use std::borrow::Cow;
+
 use anyhow::{bail, Context, Result};
 use kannadi::legacy::{syllable_starts, to_unicode, Layout, Options};
 use lopdf::{Document, Object};
@@ -348,8 +350,11 @@ impl LineBuilder<'_> {
                 Verdict::Legacy(source) => {
                     let text = match (source, mapped) {
                         (Source::Mapped, Some(mapped)) => from_map(mapped),
-                        (Source::AcrobatCopy, Some(mapped)) => from_acrobat_copy(mapped),
-                        _ => from_map(raw),
+                        (Source::AcrobatCopy, Some(mapped)) => {
+                            Cow::Owned(from_acrobat_copy(mapped))
+                        }
+                        _ if font.is_named_legacy() => from_map(raw),
+                        _ => Cow::Borrowed(raw.as_str()),
                     };
                     if text.is_empty() {
                         continue;

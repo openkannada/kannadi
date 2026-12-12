@@ -243,6 +243,8 @@ struct Pen {
     /// 1-byte font, in unscaled text space.
     char_spacing: f32,
     word_spacing: f32,
+    /// `Tz` over 100.
+    stretch: f32,
     /// Where the last string ended, within this text object and line.
     end: Option<f32>,
     /// The current transformation matrix, from user space to the page.
@@ -264,6 +266,7 @@ impl Default for Pen {
             leading: 0.0,
             char_spacing: 0.0,
             word_spacing: 0.0,
+            stretch: 1.0,
             end: None,
             ctm: Matrix::IDENTITY,
             last_line: None,
@@ -290,8 +293,10 @@ impl Pen {
         self.y += ty * self.scale;
     }
 
-    /// Sets the text matrix, as `Tm` does.
+    /// Sets the text matrix, as `Tm` does, keeping the last string's end for
+    /// measuring the next gap.
     fn set(&mut self, Matrix([a, b, c, d, e, f]): Matrix) {
+        let end = self.end.map(|end| self.point(end, self.y));
         let scale = a.hypot(b);
         self.scale = if scale > 0.0 { scale } else { 1.0 };
         self.turn = [a, b, c, d].map(|v| v / self.scale);
@@ -299,15 +304,17 @@ impl Pen {
         self.line_x = 0.0;
         self.x = 0.0;
         self.y = 0.0;
+        self.end = end.map(|(x, y)| (x - e) * self.turn[0] + (y - f) * self.turn[1]);
     }
 
-    /// Where the pen is in user space.
     fn user(&self) -> (f32, f32) {
+        self.point(self.x, self.y)
+    }
+
+    /// A point given along the text matrix's axes, in user space.
+    fn point(&self, x: f32, y: f32) -> (f32, f32) {
         let [a, b, c, d] = self.turn;
-        (
-            self.origin.0 + a * self.x + c * self.y,
-            self.origin.1 + b * self.x + d * self.y,
-        )
+        (self.origin.0 + a * x + c * y, self.origin.1 + b * x + d * y)
     }
 
     /// Whether the next string starts a new line: it runs in another direction,
@@ -322,8 +329,7 @@ impl Pen {
     }
 
     /// The direction text runs in on the page, and where its baseline lies across
-    /// that direction: the page's y for upright text. Lines turned a quarter turn,
-    /// as in landscape pages and table headings, are found the same way.
+    /// that direction: the page's y for upright text.
     fn baseline(&self) -> ((f32, f32), f32) {
         let [a, b, ..] = self.turn;
         let [p, q, r, s, ..] = self.ctm.0;
@@ -355,16 +361,15 @@ impl Pen {
     }
 
     fn advance(&mut self, thousandths: f32) {
-        self.x += thousandths / 1000.0 * self.em();
+        self.x += thousandths / 1000.0 * self.em() * self.stretch;
         self.end = Some(self.x);
         self.last_line = Some(self.baseline());
     }
 
-    /// Moves past a shown string: its glyph widths and the spacing after them.
     fn advance_string(&mut self, widths: &Widths, bytes: &[u8]) {
         let (glyphs, spaces) = widths.spaced(bytes);
-        self.x +=
-            (glyphs as f32 * self.char_spacing + spaces as f32 * self.word_spacing) * self.scale;
+        let spacing = glyphs as f32 * self.char_spacing + spaces as f32 * self.word_spacing;
+        self.x += spacing * self.scale * self.stretch;
         self.advance(widths.advance(bytes));
     }
 }
@@ -377,6 +382,7 @@ struct State<'d> {
     leading: f32,
     char_spacing: f32,
     word_spacing: f32,
+    stretch: f32,
     ctm: Matrix,
 }
 
@@ -394,7 +400,6 @@ struct PageReader<'d, 'f> {
     current: Option<&'d Dictionary>,
     /// The last string shown: its font, bytes and start on the page.
     last_string: Option<(usize, Vec<u8>, f32, f32)>,
-    /// The states saved by `q`, restored by `Q`.
     saved: Vec<State<'d>>,
     /// By line: the baseline of the line's first string.
     starts: Vec<Option<f32>>,
@@ -423,7 +428,12 @@ impl<'d> PageReader<'d, '_> {
             .checked_sub(operations.len())
             .context("the page draws too many operations; its forms may draw each other")?;
         for op in operations {
-            let number = |i: usize| op.operands.get(i).and_then(|o| o.as_float().ok());
+            let number = |i: usize| {
+                op.operands
+                    .get(i)
+                    .and_then(|o| o.as_float().ok())
+                    .filter(|v| v.is_finite())
+            };
             let name = || op.operands.first().and_then(|o| o.as_name().ok());
             match op.operator.as_str() {
                 "BT" => {
@@ -449,8 +459,9 @@ impl<'d> PageReader<'d, '_> {
                     self.pen.move_by(number(0).unwrap_or(0.0), ty);
                 }
                 "TL" => self.pen.leading = number(0).unwrap_or(self.pen.leading),
-                "Tc" => self.pen.char_spacing = number(0).unwrap_or(0.0),
-                "Tw" => self.pen.word_spacing = number(0).unwrap_or(0.0),
+                "Tc" => self.pen.char_spacing = number(0).unwrap_or(self.pen.char_spacing),
+                "Tw" => self.pen.word_spacing = number(0).unwrap_or(self.pen.word_spacing),
+                "Tz" => self.pen.stretch = number(0).map_or(self.pen.stretch, |v| v / 100.0),
                 "Tm" => {
                     if let Some(m) = Matrix::from_operands(&op.operands) {
                         self.pen.set(m);
@@ -512,6 +523,7 @@ impl<'d> PageReader<'d, '_> {
             leading: self.pen.leading,
             char_spacing: self.pen.char_spacing,
             word_spacing: self.pen.word_spacing,
+            stretch: self.pen.stretch,
             ctm: self.pen.ctm,
         }
     }
@@ -522,6 +534,7 @@ impl<'d> PageReader<'d, '_> {
         self.pen.leading = state.leading;
         self.pen.char_spacing = state.char_spacing;
         self.pen.word_spacing = state.word_spacing;
+        self.pen.stretch = state.stretch;
         self.pen.ctm = state.ctm;
     }
 
