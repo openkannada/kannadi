@@ -717,6 +717,46 @@ endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n";
     }
 
     #[test]
+    fn a_nudi_copy_that_gives_la_as_u02c9_is_read_back() {
+        // ಜಿಲ್ಲಾ, with ಲ drawn from the copy, which names it `macron` as U+02C9.
+        let (doc, copy) = acrobat_copy("CIGDAC+Nudi05e", &["02C9"]);
+        let content =
+            b"BT /F1 12 Tf 72 700 Td (f) Tj /F2 12 Tf <0001> Tj /F1 12 Tf (\xC1\xE8) Tj ET";
+        let fonts = vec![simple_font("CIGDAD+Nudi05e"), copy];
+        let (text, report) = run(&pdf_with_objects(doc, fonts, content));
+        assert_eq!(text, "ಜಿಲ್ಲಾ\n");
+        assert!(report.is_empty(), "{:?}", report.rows);
+    }
+
+    #[test]
+    fn a_nudi_map_that_gives_sha_as_u03bc_is_read_as_b5() {
+        // ವಿಷಯ ಜಿಲ್ಲಾ in a copy whose map gives every glyph, ಷ at B5 as U+03BC.
+        let (doc, copy) = acrobat_copy(
+            "DMVHZX+Nudi01e",
+            &[
+                "00AB", "03BC", "00C0", "0041", "0069", "00C4", "0020", "0066", "00AF", "00C1",
+                "00E8",
+            ],
+        );
+        let shown: String = [1, 2, 3, 4, 5, 3, 6, 7, 8, 9, 10, 11]
+            .iter()
+            .map(|cid| format!("{cid:04X}"))
+            .collect();
+        let content = format!("BT /F1 12 Tf 72 700 Td <{shown}> Tj ET");
+        for words in [1, 3] {
+            let content =
+                content.replace(&format!("<{shown}>"), &format!("<{}>", shown.repeat(words)));
+            let (text, report) = run(&pdf_with_objects(
+                doc.clone(),
+                vec![copy.clone()],
+                content.as_bytes(),
+            ));
+            assert_eq!(text, format!("{}\n", "ವಿಷಯ ಜಿಲ್ಲಾ".repeat(words)));
+            assert!(report.is_empty(), "{:?}", report.rows);
+        }
+    }
+
+    #[test]
     fn short_text_that_does_not_convert_cleanly_is_kept() {
         for (shown, kept) in [
             (
@@ -1153,6 +1193,175 @@ endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n";
         );
         let (text, _) = run(&pdf(vec![("F1", font)], &shown("F1", KANNADA)));
         assert_eq!(text, "ಕನ್ನಡ\n");
+    }
+
+    /// ಇಲಾಖೆ ವಿಷ in a Nudi subset renumbered from 1, as Ghostscript 8.70 writes
+    /// it: the `Differences` list keeps each glyph's name, and the ToUnicode map,
+    /// if `with_map`, leaves out ಲ and ಷ, named `macron` and `mu1`.
+    fn subset_with_names(with_map: bool) -> (Document, Dictionary) {
+        let glyphs = [
+            ("E", Some("0045")),
+            ("macron", None),
+            ("Aacute", Some("00C1")),
+            ("S", Some("0053")),
+            ("Eacute", Some("00C9")),
+            ("space", Some("0020")),
+            ("guillemotleft", Some("00AB")),
+            ("mu1", None),
+            ("Agrave", Some("00C0")),
+        ];
+        let mut doc = Document::with_version("1.5");
+        let mut font = simple_font("QMAGXT+Nudi01e");
+        let mut differences = vec![Object::Integer(1)];
+        differences.extend(
+            glyphs
+                .iter()
+                .map(|(n, _)| Object::Name(n.as_bytes().to_vec())),
+        );
+        font.set(
+            "Encoding",
+            dictionary! { "Type" => "Encoding", "BaseEncoding" => "WinAnsiEncoding", "Differences" => differences },
+        );
+        font.set("FirstChar", 1);
+        font.set("Widths", vec![Object::Integer(500); glyphs.len()]);
+        if with_map {
+            let entries: Vec<String> = (1u8..)
+                .zip(glyphs)
+                .filter_map(|(code, (_, u))| Some(format!("<{code:02X}> <{}>", u?)))
+                .collect();
+            let cmap = format!(
+                "begincmap\n{} beginbfchar\n{}\nendbfchar\nendcmap\n",
+                entries.len(),
+                entries.join("\n")
+            );
+            let map = doc.add_object(Stream::new(dictionary! {}, cmap.into_bytes()));
+            font.set("ToUnicode", map);
+        }
+        (doc, font)
+    }
+
+    #[test]
+    fn a_renumbered_subset_is_read_by_its_glyph_names() {
+        for (with_map, words) in [(true, 3), (true, 1), (false, 3), (false, 1)] {
+            let (doc, font) = subset_with_names(with_map);
+            let shown = "\x01\x02\x03\x04\x05\x06\x07\x08\x09\x06".repeat(words);
+            let content = format!("BT /F1 12 Tf 72 700 Td ({shown}) Tj ET");
+            let (text, report) = run(&pdf_with_objects(doc, vec![font], content.as_bytes()));
+            assert_eq!(
+                text,
+                format!("{}\n", "ಇಲಾಖೆ ವಿಷ ".repeat(words).trim_end()),
+                "map: {with_map}"
+            );
+            assert!(report.is_empty(), "{:?}", report.rows);
+        }
+    }
+
+    /// ಸದರ ಕಾರ್ಯ as Acrobat Distiller justifies it: the string's space is widened
+    /// by `Tw`, every glyph by `Tc`, and the head stroke of ಯ is placed after them.
+    /// `Tz` stretches the glyphs and the spacing alike.
+    #[test]
+    fn word_and_character_spacing_move_the_pen() {
+        let words = b"\xB8\xC0z\xC0g\xC0 P\xC1Ai";
+        let set = [
+            [&b"1 Tw 0.1 Tc q 0 Tw 0 Tc Q ("[..], words, b") Tj"].concat(),
+            [&b"1 0.1 ("[..], words, b") \""].concat(),
+            [&b"200 Tz -0.2 Tc 0.5 Tw q 100 Tz Q ("[..], words, b") Tj"].concat(),
+        ];
+        for spacing in set {
+            let content = [
+                &b"BT /F1 1 Tf 12 0 0 12 72 700 Tm 0 TL "[..],
+                &spacing,
+                b" 7 0 Td (\xC0) Tj (\xC4\xF0) Tj ET",
+            ]
+            .concat();
+            let (text, report) = run(&pdf(vec![("F1", simple_font("Nudi 01 e"))], &content));
+            assert_eq!(text, "ಸದರ ಕಾರ್ಯ\n");
+            assert!(report.is_empty(), "{:?}", report.rows);
+        }
+    }
+
+    /// ಸದರ and ಕನ್ನಡ on 2 lines turned a quarter turn by their text matrix, as
+    /// Acrobat Distiller prints a landscape page, with a `cm` turning them back or
+    /// left on their side. The first line is in 3 text objects with ಸ alone in the
+    /// first and a `Td` along the line, and the second line starts level with the
+    /// end of the first on the page.
+    #[test]
+    fn text_turned_by_its_matrix_reads_in_lines() {
+        let mut words = b"BT /F1 1 Tf 0 12 -12 0 300 100 Tm (\xB8) Tj ET \
+            BT 0 12 -12 0 300 106 Tm (\xC0z) Tj 1 0 Td (\xC0) Tj ET \
+            BT 0 12 -12 0 300 124 Tm (g\xC0) Tj ET BT 0 12 -12 0 318 136 Tm ("
+            .to_vec();
+        words.extend_from_slice(KANNADA);
+        words.extend_from_slice(b") Tj ET");
+        let fonts = || vec![("F1", simple_font("Nudi 01 e"))];
+        let turned = pdf(
+            fonts(),
+            &[&b"q 0 -1 1 0 0 792 cm "[..], &words, b" Q"].concat(),
+        );
+        for bytes in [turned, pdf(fonts(), &words)] {
+            let (text, report) = run(&bytes);
+            assert_eq!(text, "ಸದರ\nಕನ್ನಡ\n");
+            assert!(report.is_empty(), "{:?}", report.rows);
+        }
+    }
+
+    /// `Tz` stretches the character spacing as it does the glyphs, so a word
+    /// that ends short of the next keeps its gap.
+    #[test]
+    fn horizontal_scaling_stretches_the_spacing() {
+        let mut words =
+            b"BT /F1 1 Tf 12 0 0 12 72 700 Tm 50 Tz 1 Tc (\xB8\xC0z\xC0g\xC0) Tj 5 0 Td (".to_vec();
+        words.extend_from_slice(KANNADA);
+        words.extend_from_slice(b") Tj ET");
+        let (text, report) = run(&pdf(vec![("F1", simple_font("Nudi 01 e"))], &words));
+        assert_eq!(text, "ಸದರ ಕನ್ನಡ\n");
+        assert!(report.is_empty(), "{:?}", report.rows);
+    }
+
+    /// A `Tc` too large to be a number keeps the spacing set before it, which here
+    /// narrows ಸದರ to leave a gap before ಕನ್ನಡ.
+    #[test]
+    fn a_spacing_too_large_to_be_a_number_keeps_the_last_one() {
+        let mut words = b"BT /F1 1 Tf 12 0 0 12 72 700 Tm -0.25 Tc 1".to_vec();
+        words.extend_from_slice(&[b'0'; 40]);
+        words.extend_from_slice(b".0 Tc (\xB8\xC0z\xC0g\xC0) Tj 0 Tc 3 0 Td (");
+        words.extend_from_slice(KANNADA);
+        words.extend_from_slice(b") Tj ET");
+        let (text, report) = run(&pdf(vec![("F1", simple_font("Nudi 01 e"))], &words));
+        assert_eq!(text, "ಸದರ ಕನ್ನಡ\n");
+        assert!(report.is_empty(), "{:?}", report.rows);
+    }
+
+    /// An upright string and a turned one whose baselines lie the same distance
+    /// across their directions are on separate lines.
+    #[test]
+    fn a_string_in_another_direction_starts_a_line() {
+        let mut words =
+            b"BT /F1 1 Tf 12 0 0 12 72 500 Tm (\xB8\xC0z\xC0g\xC0) Tj ET BT 0 -12 12 0 500 400 Tm ("
+                .to_vec();
+        words.extend_from_slice(KANNADA);
+        words.extend_from_slice(b") Tj ET");
+        let (text, report) = run(&pdf(vec![("F1", simple_font("Nudi 01 e"))], &words));
+        assert_eq!(text, "ಸದರ\nಕನ್ನಡ\n");
+        assert!(report.is_empty(), "{:?}", report.rows);
+    }
+
+    /// Words placed each with its own `Tm` in 1 text object keep the gap between
+    /// them, and a spacing too large to be a number, or to move by, moves nothing.
+    #[test]
+    fn a_word_placed_by_tm_is_a_word_of_its_own() {
+        let huge = [b"1".as_slice(), &[b'0'; 40], b".0 Tc "].concat();
+        let large = [b"3".as_slice(), &[b'0'; 38], b".0 Tc "].concat();
+        for spacing in [&b""[..], &huge, &large] {
+            let mut words = b"BT /F1 1 Tf 12 0 0 12 72 700 Tm ".to_vec();
+            words.extend_from_slice(spacing);
+            words.extend_from_slice(b"(\xB8\xC0z\xC0g\xC0) Tj 0 Tc 12 0 0 12 300 700 Tm (");
+            words.extend_from_slice(KANNADA);
+            words.extend_from_slice(b") Tj ET");
+            let (text, report) = run(&pdf(vec![("F1", simple_font("Nudi 01 e"))], &words));
+            assert_eq!(text, "ಸದರ ಕನ್ನಡ\n");
+            assert!(report.is_empty(), "{:?}", report.rows);
+        }
     }
 
     #[test]
