@@ -1305,6 +1305,33 @@ endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n";
         }
     }
 
+    /// `Tz` stretches the character spacing as it does the glyphs, so a word
+    /// that ends short of the next keeps its gap.
+    #[test]
+    fn horizontal_scaling_stretches_the_spacing() {
+        let mut words =
+            b"BT /F1 1 Tf 12 0 0 12 72 700 Tm 50 Tz 1 Tc (\xB8\xC0z\xC0g\xC0) Tj 5 0 Td (".to_vec();
+        words.extend_from_slice(KANNADA);
+        words.extend_from_slice(b") Tj ET");
+        let (text, report) = run(&pdf(vec![("F1", simple_font("Nudi 01 e"))], &words));
+        assert_eq!(text, "ಸದರ ಕನ್ನಡ\n");
+        assert!(report.is_empty(), "{:?}", report.rows);
+    }
+
+    /// A `Tc` too large to be a number keeps the spacing set before it, which here
+    /// narrows ಸದರ to leave a gap before ಕನ್ನಡ.
+    #[test]
+    fn a_spacing_too_large_to_be_a_number_keeps_the_last_one() {
+        let mut words = b"BT /F1 1 Tf 12 0 0 12 72 700 Tm -0.25 Tc 1".to_vec();
+        words.extend_from_slice(&[b'0'; 40]);
+        words.extend_from_slice(b".0 Tc (\xB8\xC0z\xC0g\xC0) Tj 0 Tc 3 0 Td (");
+        words.extend_from_slice(KANNADA);
+        words.extend_from_slice(b") Tj ET");
+        let (text, report) = run(&pdf(vec![("F1", simple_font("Nudi 01 e"))], &words));
+        assert_eq!(text, "ಸದರ ಕನ್ನಡ\n");
+        assert!(report.is_empty(), "{:?}", report.rows);
+    }
+
     /// An upright string and a turned one whose baselines lie the same distance
     /// across their directions are on separate lines.
     #[test]
@@ -1320,11 +1347,12 @@ endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n";
     }
 
     /// Words placed each with its own `Tm` in 1 text object keep the gap between
-    /// them, and a spacing too large to be a number moves nothing.
+    /// them, and a spacing too large to be a number, or to move by, moves nothing.
     #[test]
     fn a_word_placed_by_tm_is_a_word_of_its_own() {
         let huge = [b"1".as_slice(), &[b'0'; 40], b".0 Tc "].concat();
-        for spacing in [&b""[..], &huge] {
+        let large = [b"3".as_slice(), &[b'0'; 38], b".0 Tc "].concat();
+        for spacing in [&b""[..], &huge, &large] {
             let mut words = b"BT /F1 1 Tf 12 0 0 12 72 700 Tm ".to_vec();
             words.extend_from_slice(spacing);
             words.extend_from_slice(b"(\xB8\xC0z\xC0g\xC0) Tj 0 Tc 12 0 0 12 300 700 Tm (");

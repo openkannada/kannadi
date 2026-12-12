@@ -245,7 +245,7 @@ struct Pen {
     word_spacing: f32,
     /// `Tz` over 100.
     stretch: f32,
-    /// Where the last string ended, within this text object and line.
+    /// Where the last string ended, within this text object, along the x axis.
     end: Option<f32>,
     /// The current transformation matrix, from user space to the page.
     ctm: Matrix,
@@ -304,7 +304,9 @@ impl Pen {
         self.line_x = 0.0;
         self.x = 0.0;
         self.y = 0.0;
-        self.end = end.map(|(x, y)| (x - e) * self.turn[0] + (y - f) * self.turn[1]);
+        self.end = end
+            .map(|(x, y)| (x - e) * self.turn[0] + (y - f) * self.turn[1])
+            .filter(|end| end.is_finite());
     }
 
     fn user(&self) -> (f32, f32) {
@@ -360,8 +362,15 @@ impl Pen {
         self.end.is_some_and(|end| self.x - end > 0.2 * self.em())
     }
 
+    /// Moves the pen along the line, unless the move overflows.
+    fn move_along(&mut self, dx: f32) {
+        if (self.x + dx).is_finite() {
+            self.x += dx;
+        }
+    }
+
     fn advance(&mut self, thousandths: f32) {
-        self.x += thousandths / 1000.0 * self.em() * self.stretch;
+        self.move_along(thousandths / 1000.0 * self.em() * self.stretch);
         self.end = Some(self.x);
         self.last_line = Some(self.baseline());
     }
@@ -369,7 +378,7 @@ impl Pen {
     fn advance_string(&mut self, widths: &Widths, bytes: &[u8]) {
         let (glyphs, spaces) = widths.spaced(bytes);
         let spacing = glyphs as f32 * self.char_spacing + spaces as f32 * self.word_spacing;
-        self.x += spacing * self.scale * self.stretch;
+        self.move_along(spacing * self.scale * self.stretch);
         self.advance(widths.advance(bytes));
     }
 }
