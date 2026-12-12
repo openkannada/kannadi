@@ -50,8 +50,9 @@ pub type Line = Vec<Piece>;
 /// A page's text, and how many strings were drawn in fonts the page does not define.
 pub struct Page {
     pub lines: Vec<Line>,
-    /// For each line, the baseline on the page where its first string starts;
-    /// `None` for a line with no string.
+    /// For each line, where the baseline of its first string lies across the
+    /// direction the text runs, the page's y for upright text; `None` for a line
+    /// with no string.
     pub starts: Vec<Option<f32>>,
     pub lost: usize,
 }
@@ -224,22 +225,30 @@ impl PageFont {
     }
 }
 
-/// Where the next glyph goes, for finding line breaks and word gaps without the
-/// full text and graphics matrices.
+/// Where the next glyph goes, for finding line breaks and word gaps.
 struct Pen {
     size: f32,
+    /// The length of the text matrix's x axis.
     scale: f32,
+    /// The text matrix's axes divided by `scale`, and its origin in user space.
+    turn: [f32; 4],
+    origin: (f32, f32),
+    /// Where the pen is, along the text matrix's axes, from `origin`.
     line_x: f32,
     x: f32,
     y: f32,
     /// The text leading, which `T*` moves down by.
     leading: f32,
+    /// `Tc` and `Tw`: space added after each glyph, and after each byte 32 of a
+    /// 1-byte font, in unscaled text space.
+    char_spacing: f32,
+    word_spacing: f32,
     /// Where the last string ended, within this text object and line.
     end: Option<f32>,
     /// The current transformation matrix, from user space to the page.
     ctm: Matrix,
-    /// The baseline of the last string shown, on the page.
-    last_y: Option<f32>,
+    /// The baseline of the last string shown, as [`Pen::baseline`] gives it.
+    last_line: Option<((f32, f32), f32)>,
 }
 
 impl Default for Pen {
@@ -247,13 +256,17 @@ impl Default for Pen {
         Pen {
             size: 0.0,
             scale: 1.0,
+            turn: [1.0, 0.0, 0.0, 1.0],
+            origin: (0.0, 0.0),
             line_x: 0.0,
             x: 0.0,
             y: 0.0,
             leading: 0.0,
+            char_spacing: 0.0,
+            word_spacing: 0.0,
             end: None,
             ctm: Matrix::IDENTITY,
-            last_y: None,
+            last_line: None,
         }
     }
 }
@@ -267,10 +280,7 @@ impl Pen {
     /// object only: glyph widths in real PDFs are not exact enough to measure
     /// across them.
     fn begin(&mut self) {
-        self.line_x = 0.0;
-        self.x = 0.0;
-        self.y = 0.0;
-        self.scale = 1.0;
+        self.set(Matrix::IDENTITY);
         self.end = None;
     }
 
@@ -280,31 +290,61 @@ impl Pen {
         self.y += ty * self.scale;
     }
 
-    fn set(&mut self, scale: f32, x: f32, y: f32) {
-        self.scale = if scale.abs() > 0.0 { scale.abs() } else { 1.0 };
-        self.line_x = x;
-        self.x = x;
-        self.y = y;
+    /// Sets the text matrix, as `Tm` does.
+    fn set(&mut self, Matrix([a, b, c, d, e, f]): Matrix) {
+        let scale = a.hypot(b);
+        self.scale = if scale > 0.0 { scale } else { 1.0 };
+        self.turn = [a, b, c, d].map(|v| v / self.scale);
+        self.origin = (e, f);
+        self.line_x = 0.0;
+        self.x = 0.0;
+        self.y = 0.0;
     }
 
-    /// Whether the next string starts a new line: its baseline is more than half
-    /// the font size from the last one's, since vowel signs and subscripts are
-    /// often drawn a little off the baseline.
+    /// Where the pen is in user space.
+    fn user(&self) -> (f32, f32) {
+        let [a, b, c, d] = self.turn;
+        (
+            self.origin.0 + a * self.x + c * self.y,
+            self.origin.1 + b * self.x + d * self.y,
+        )
+    }
+
+    /// Whether the next string starts a new line: it runs in another direction,
+    /// or its baseline is more than half the font size from the last one's, since
+    /// vowel signs and subscripts are often drawn a little off the baseline.
     fn starts_line(&self) -> bool {
         let limit = (0.5 * self.em() * self.ctm.scale()).max(0.5);
-        self.last_y
-            .is_some_and(|y| (self.page_y() - y).abs() > limit)
+        let (direction, offset) = self.baseline();
+        self.last_line.is_some_and(|((dx, dy), last)| {
+            dx * direction.0 + dy * direction.1 < 0.99 || (offset - last).abs() > limit
+        })
     }
 
-    fn page_y(&self) -> f32 {
-        self.ctm.y(self.x, self.y)
+    /// The direction text runs in on the page, and where its baseline lies across
+    /// that direction: the page's y for upright text. Lines turned a quarter turn,
+    /// as in landscape pages and table headings, are found the same way.
+    fn baseline(&self) -> ((f32, f32), f32) {
+        let [a, b, ..] = self.turn;
+        let [p, q, r, s, ..] = self.ctm.0;
+        let (dx, dy) = (a * p + b * r, a * q + b * s);
+        let length = dx.hypot(dy);
+        let direction = if length > 0.0 {
+            (dx / length, dy / length)
+        } else {
+            (1.0, 0.0)
+        };
+        let (x, y) = self.user();
+        let (x, y) = (self.ctm.x(x, y), self.ctm.y(x, y));
+        (direction, direction.0 * y - direction.1 * x)
     }
 
     /// Where the next string starts on the page, and the font size there.
     fn page_point(&self) -> (f32, f32, f32) {
+        let (x, y) = self.user();
         (
-            self.ctm.x(self.x, self.y),
-            self.page_y(),
+            self.ctm.x(x, y),
+            self.ctm.y(x, y),
             self.em() * self.ctm.scale(),
         )
     }
@@ -317,8 +357,27 @@ impl Pen {
     fn advance(&mut self, thousandths: f32) {
         self.x += thousandths / 1000.0 * self.em();
         self.end = Some(self.x);
-        self.last_y = Some(self.page_y());
+        self.last_line = Some(self.baseline());
     }
+
+    /// Moves past a shown string: its glyph widths and the spacing after them.
+    fn advance_string(&mut self, widths: &Widths, bytes: &[u8]) {
+        let (glyphs, spaces) = widths.spaced(bytes);
+        self.x +=
+            (glyphs as f32 * self.char_spacing + spaces as f32 * self.word_spacing) * self.scale;
+        self.advance(widths.advance(bytes));
+    }
+}
+
+/// The part of the graphics state the reader follows, as `q` saves it.
+#[derive(Clone, Copy)]
+struct State<'d> {
+    font: Option<&'d Dictionary>,
+    size: f32,
+    leading: f32,
+    char_spacing: f32,
+    word_spacing: f32,
+    ctm: Matrix,
 }
 
 struct PageReader<'d, 'f> {
@@ -335,8 +394,8 @@ struct PageReader<'d, 'f> {
     current: Option<&'d Dictionary>,
     /// The last string shown: its font, bytes and start on the page.
     last_string: Option<(usize, Vec<u8>, f32, f32)>,
-    /// Fonts, sizes, leadings and transformations saved by `q`, restored by `Q`.
-    saved: Vec<(Option<&'d Dictionary>, f32, f32, Matrix)>,
+    /// The states saved by `q`, restored by `Q`.
+    saved: Vec<State<'d>>,
     /// By line: the baseline of the line's first string.
     starts: Vec<Option<f32>>,
     lost: usize,
@@ -390,14 +449,21 @@ impl<'d> PageReader<'d, '_> {
                     self.pen.move_by(number(0).unwrap_or(0.0), ty);
                 }
                 "TL" => self.pen.leading = number(0).unwrap_or(self.pen.leading),
+                "Tc" => self.pen.char_spacing = number(0).unwrap_or(0.0),
+                "Tw" => self.pen.word_spacing = number(0).unwrap_or(0.0),
                 "Tm" => {
-                    let (a, e, f) = (number(0), number(4), number(5));
-                    self.pen
-                        .set(a.unwrap_or(1.0), e.unwrap_or(0.0), f.unwrap_or(0.0));
+                    if let Some(m) = Matrix::from_operands(&op.operands) {
+                        self.pen.set(m);
+                    }
                 }
                 // Acrobat Distiller moves to the next part of a line with a
                 // leading of 0, which stays on the baseline.
-                "T*" | "'" | "\"" => self.pen.move_by(0.0, -self.pen.leading),
+                "T*" | "'" => self.pen.move_by(0.0, -self.pen.leading),
+                "\"" => {
+                    self.pen.word_spacing = number(0).unwrap_or(self.pen.word_spacing);
+                    self.pen.char_spacing = number(1).unwrap_or(self.pen.char_spacing);
+                    self.pen.move_by(0.0, -self.pen.leading);
+                }
                 "q" => self.saved.push(self.state()),
                 "Q" => {
                     if let Some(state) = self.saved.pop() {
@@ -416,7 +482,7 @@ impl<'d> PageReader<'d, '_> {
                         // A form is drawn inside its own `q` and `Q`.
                         let state = self.state();
                         let saved = std::mem::take(&mut self.saved);
-                        self.pen.ctm = form.matrix.then(state.3);
+                        self.pen.ctm = form.matrix.then(state.ctm);
                         let walked = self.walk(&form.operations, &inner, depth + 1);
                         self.restore(state);
                         self.saved = saved;
@@ -439,16 +505,24 @@ impl<'d> PageReader<'d, '_> {
         Ok(())
     }
 
-    /// The part of the graphics state the reader follows, as `q` saves it.
-    fn state(&self) -> (Option<&'d Dictionary>, f32, f32, Matrix) {
-        (self.current, self.pen.size, self.pen.leading, self.pen.ctm)
+    fn state(&self) -> State<'d> {
+        State {
+            font: self.current,
+            size: self.pen.size,
+            leading: self.pen.leading,
+            char_spacing: self.pen.char_spacing,
+            word_spacing: self.pen.word_spacing,
+            ctm: self.pen.ctm,
+        }
     }
 
-    fn restore(&mut self, (font, size, leading, ctm): (Option<&'d Dictionary>, f32, f32, Matrix)) {
-        self.current = font;
-        self.pen.size = size;
-        self.pen.leading = leading;
-        self.pen.ctm = ctm;
+    fn restore(&mut self, state: State<'d>) {
+        self.current = state.font;
+        self.pen.size = state.size;
+        self.pen.leading = state.leading;
+        self.pen.char_spacing = state.char_spacing;
+        self.pen.word_spacing = state.word_spacing;
+        self.pen.ctm = state.ctm;
     }
 
     /// Starts collecting an `/ActualText` span, unless one is already open.
@@ -617,7 +691,7 @@ impl<'d> PageReader<'d, '_> {
                 }
                 Shown::Bytes(bytes) => {
                     if self.overprints(index, bytes) {
-                        self.pen.advance(widths.advance(bytes));
+                        self.pen.advance_string(&widths, bytes);
                         continue;
                     }
                     if self.pen.gap() {
@@ -637,7 +711,7 @@ impl<'d> PageReader<'d, '_> {
                         },
                         index,
                     );
-                    self.pen.advance(widths.advance(bytes));
+                    self.pen.advance_string(&widths, bytes);
                 }
             }
         }
@@ -665,7 +739,7 @@ impl<'d> PageReader<'d, '_> {
             if self.starts.len() <= line {
                 self.starts.resize(line + 1, None);
             }
-            let y = self.pen.page_y();
+            let y = self.pen.baseline().1;
             self.starts[line].get_or_insert(y);
         }
         if let Some(line) = self.lines.last_mut() {

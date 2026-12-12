@@ -15,7 +15,7 @@ mod tables;
 
 use std::rc::Rc;
 
-use kannadi::legacy::{decode_windows_1252, windows_1252_char};
+use kannadi::legacy::{decode_windows_1252, windows_1252_byte, windows_1252_char};
 use lopdf::{Dictionary, Document, Object};
 
 use super::cmap::CMap;
@@ -185,46 +185,60 @@ pub fn differences(doc: &Document, font: &Dictionary) -> Option<Vec<char>> {
     Some(table)
 }
 
-/// Codes by string byte for a font named as legacy whose codes were renumbered
-/// from below 32 and whose `Differences` list names its glyphs `G<n>`, as Acrobat
-/// Distiller does when it converts the Akruti TrueType fonts: there the glyph
-/// named `G112` is the font's code 112. Other bytes keep their own code. `None`
-/// if the list starts at 32 or above, or no glyph has such a name.
+/// Codes by string byte for a font named as legacy whose codes were renumbered,
+/// as [`renumbered_codes`] gives them. Other bytes keep their own code. `None`
+/// if no name gives a code.
 pub fn glyph_codes(doc: &Document, font: &Dictionary) -> Option<Vec<char>> {
-    let encoding = resolve(doc, font.get(b"Encoding").ok()?)?.as_dict().ok()?;
-    let list = resolve(doc, encoding.get(b"Differences").ok()?)?;
-    let mut table: Vec<char> = (0..=255u8)
-        .map(|b| {
-            decode_windows_1252(&[b])
-                .chars()
-                .next()
-                .unwrap_or('\u{FFFD}')
-        })
-        .collect();
-    let items = list.as_array().ok()?;
-    let renumbered = matches!(items.first(), Some(Object::Integer(n)) if *n < 32);
-    if !renumbered {
+    let named = renumbered_codes(doc, font);
+    if named.is_empty() {
         return None;
     }
-    let mut found = false;
+    let mut table: Vec<char> = (0..=255u8).map(windows_1252_char).collect();
+    for (byte, c) in named {
+        table[usize::from(byte)] = c;
+    }
+    Some(table)
+}
+
+/// The legacy code each glyph name gives, by string byte, in a font whose
+/// `Differences` list starts below code 32, the mark of renumbered codes; empty
+/// for any other font. `G<n>` gives code n: Acrobat Distiller names the glyphs
+/// of the Akruti TrueType fonts it converts so, and the glyph named `G112` is the
+/// font's code 112. Other names give their character, where it has a
+/// Windows-1252 code: Ghostscript keeps names such as `macron` and `mu1` in
+/// renumbered Nudi subsets.
+pub fn renumbered_codes(doc: &Document, font: &Dictionary) -> Vec<(u8, char)> {
+    let list = differences_list(doc, font).unwrap_or(&[]);
+    if !matches!(list.first(), Some(Object::Integer(n)) if *n < 32) {
+        return Vec::new();
+    }
+    let mut named = Vec::new();
     let mut code = 0usize;
-    for item in items {
+    for item in list {
         match item {
             Object::Integer(n) => code = usize::try_from(*n).unwrap_or(256),
             Object::Name(name) => {
-                if let (Some(slot), Some(n)) = (table.get_mut(code), code_name(name)) {
-                    *slot = decode_windows_1252(&[n])
-                        .chars()
-                        .next()
-                        .unwrap_or('\u{FFFD}');
-                    found = true;
+                let c = code_name(name)
+                    .map(windows_1252_char)
+                    .or_else(|| glyph(name).filter(|&c| windows_1252_byte(c).is_some()));
+                if let (Ok(byte), Some(c)) = (u8::try_from(code), c) {
+                    named.push((byte, c));
                 }
                 code += 1;
             }
             _ => {}
         }
     }
-    found.then_some(table)
+    named
+}
+
+/// The items of a simple font's `Differences` list.
+fn differences_list<'a>(doc: &'a Document, font: &'a Dictionary) -> Option<&'a [Object]> {
+    let encoding = resolve(doc, font.get(b"Encoding").ok()?)?.as_dict().ok()?;
+    resolve(doc, encoding.get(b"Differences").ok()?)?
+        .as_array()
+        .ok()
+        .map(Vec::as_slice)
 }
 
 /// The code in a glyph name `G<n>`, with n from 0 to 255 written in decimal.
@@ -290,6 +304,27 @@ mod tests {
         // Nudi fonts made by some converters name ಷ, at code B5, by this alias of µ.
         assert_eq!(table[10], 'µ');
         assert_eq!(table[0x41], 'A');
+    }
+
+    #[test]
+    fn a_renumbered_list_gives_the_legacy_codes_its_names_stand_for() {
+        let list = |first: i64| {
+            dictionary! { "Encoding" => dictionary! { "Differences" => vec![
+                Object::Integer(first),
+                Object::Name(b"macron".to_vec()),
+                Object::Name(b"G112".to_vec()),
+                Object::Name(b"uni0C95".to_vec()),
+                Object::Name(b"a17".to_vec()),
+                Object::Name(b"mu1".to_vec()),
+            ] } }
+        };
+        let doc = Document::new();
+        assert_eq!(
+            renumbered_codes(&doc, &list(1)),
+            [(1, '\u{AF}'), (2, 'p'), (5, '\u{B5}')]
+        );
+        assert!(renumbered_codes(&doc, &list(32)).is_empty());
+        assert_eq!(glyph_codes(&doc, &list(1)).unwrap()[3], '\u{3}');
     }
 
     #[test]
