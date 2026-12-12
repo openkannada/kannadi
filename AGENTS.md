@@ -19,6 +19,7 @@ web/build.sh && node web/test/smoke.mjs                 # WebAssembly build and 
 cargo test -p kannadi-wasm --features pdf                # readPdf
 crates/kannadi-wasm/pdf.sh && node crates/kannadi-wasm/test/pdf.mjs  # readPdf in WebAssembly
 crates/kannadi-typing-wasm/build.sh && node crates/kannadi-typing-wasm/test/smoke.mjs  # typing engine in WebAssembly
+crates/kannadi-search-wasm/build.sh && node crates/kannadi-search-wasm/test/smoke.mjs  # search analyzer in WebAssembly
 cargo test -p kannadi-search --features tantivy          # search analyzer, Tantivy, recall checks
 cargo run --release -p kannadi-typing --features train --bin kannadi-typing-train -- \
   eval --model crates/kannadi-typing/model/kn.typing --test crates/kannadi-typing/eval/dakshina-kn-test.tsv
@@ -116,6 +117,8 @@ crates/kannadi-search/  search analysis: tokens a word matches in all its spelli
   examples/postgres/  setup.sql, demo.sql, kannada.rules
 crates/kannadi-typing-wasm/  wasm-bindgen bindings for the typing engine; build.sh,
                       test/smoke.mjs (checks and per-keystroke timing)
+crates/kannadi-search-wasm/  wasm-bindgen bindings for the search analyzer and phonetic keys;
+                      offsets in UTF-16 code units; build.sh, test/smoke.mjs
 crates/kannadi-wasm/  wasm-bindgen bindings for the page; offsets in UTF-16 code units
   src/pdf.rs          readPdf, behind the `pdf` feature, which adds about 600 KB
   pdf.sh              builds the module with the `pdf` feature into target/pdf-web
