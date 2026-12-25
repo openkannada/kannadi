@@ -34,7 +34,7 @@ use kannadi::legacy::{syllable_starts, to_unicode, Layout, Options};
 use lopdf::{Document, Object};
 
 use crate::Part;
-use fonts::{from_acrobat_copy, Fonts, Source, Verdict};
+use fonts::{from_acrobat_copy, from_map, Fonts, Source, Verdict};
 use reader::{read_page, Piece};
 
 /// The layout of a font name, or `None` for a font that is not legacy.
@@ -349,10 +349,11 @@ impl LineBuilder<'_> {
             match font.verdict {
                 Verdict::Legacy(source) => {
                     let text = match (source, mapped) {
-                        (Source::Mapped, Some(mapped)) => Cow::Borrowed(mapped.as_str()),
+                        (Source::Mapped, Some(mapped)) => from_map(mapped),
                         (Source::AcrobatCopy, Some(mapped)) => {
                             Cow::Owned(from_acrobat_copy(mapped))
                         }
+                        _ if font.is_named_legacy() => from_map(raw),
                         _ => Cow::Borrowed(raw.as_str()),
                     };
                     if text.is_empty() {

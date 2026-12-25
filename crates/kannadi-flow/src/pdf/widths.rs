@@ -71,6 +71,16 @@ impl Widths {
         }
     }
 
+    /// How many glyphs a shown string draws, and how many of them take the word
+    /// spacing: byte 32 in a 1-byte font, and none in a composite font, whose codes
+    /// here are 2 bytes.
+    pub fn spaced(&self, bytes: &[u8]) -> (usize, usize) {
+        match self {
+            Widths::Simple { .. } => (bytes.len(), bytes.iter().filter(|&&b| b == b' ').count()),
+            Widths::Cid { .. } => (bytes.len().div_ceil(2), 0),
+        }
+    }
+
     /// The advance of a shown string, in thousandths of the font size.
     pub fn advance(&self, bytes: &[u8]) -> f32 {
         match self {

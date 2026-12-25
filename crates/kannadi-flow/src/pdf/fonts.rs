@@ -1,5 +1,6 @@
 //! Which fonts in a PDF hold legacy text, judged once all their text is known.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -58,6 +59,10 @@ impl Font {
     pub fn layout(&self) -> Layout {
         self.read_as
     }
+
+    pub fn is_named_legacy(&self) -> bool {
+        self.named.is_some()
+    }
 }
 
 #[derive(Debug, Default)]
@@ -102,7 +107,7 @@ impl Fonts {
     }
 
     pub fn is_named_legacy(&self, index: usize) -> bool {
-        self.fonts[index].named.is_some()
+        self.fonts[index].is_named_legacy()
     }
 
     pub fn widths(&mut self, doc: &Document, dict: &Dictionary) -> Rc<Widths> {
@@ -151,20 +156,26 @@ impl Fonts {
     pub fn decide(&mut self) {
         for font in &mut self.fonts {
             let layout = font.layout();
-            let raw = Judgment::of(&font.text, layout);
+            let raw_text = if font.is_named_legacy() {
+                from_map(&font.text)
+            } else {
+                Cow::Borrowed(font.text.as_str())
+            };
+            let raw = Judgment::of(&raw_text, layout);
             let renumbered = looks_renumbered(&font.text);
             font.verdict = if font.no_table && looks_legacy(&font.text) {
                 Verdict::Unreadable(FontProblem::NoTable)
             } else if font.named.is_some() && font.cid && is_acrobat_copy(&font.mapped) {
                 Verdict::Legacy(Source::AcrobatCopy)
             } else if font.named.is_some() {
-                let mapped = Judgment::of(&font.mapped, layout);
+                let mapped_text = from_map(&font.mapped);
+                let mapped = Judgment::of(&mapped_text, layout);
                 // Short text: the map wins when only its reading looks like legacy codes.
                 let mapped_usable = mapped.clean()
                     || (mapped.short()
                         && mapped.flawless()
-                        && looks_legacy(&font.mapped)
-                        && !looks_legacy(&font.text));
+                        && looks_legacy(&mapped_text)
+                        && !looks_legacy(&raw_text));
                 // Akruti draws letters at codes renumbered text uses for symbols, so
                 // short text that reads with no problems is taken as it is.
                 let raw_usable = raw.short()
@@ -300,8 +311,27 @@ fn acrobat_code(c: char) -> Option<char> {
     match c {
         '\u{81}' | '\u{8D}' | '\u{8F}' | '\u{90}' | '\u{9D}' => Some(c),
         '\u{2212}' => Some('\u{AD}'),
+        _ => alias_code(c),
+    }
+}
+
+/// The legacy code behind a character a map gives for a glyph name with 2 code
+/// points: `mu` is U+00B5 or U+03BC, and `macron` U+00AF or U+02C9. Maps of Nudi
+/// fonts give ಷ at B5 as U+03BC and ಲ at AF as U+02C9.
+fn alias_code(c: char) -> Option<char> {
+    match c {
         '\u{3BC}' => Some('\u{B5}'),
+        '\u{2C9}' => Some('\u{AF}'),
         _ => None,
+    }
+}
+
+/// The legacy codes of a legacy font's text, with [`alias_code`] applied.
+pub fn from_map(text: &str) -> Cow<'_, str> {
+    if text.chars().any(|c| alias_code(c).is_some()) {
+        Cow::Owned(text.chars().map(|c| alias_code(c).unwrap_or(c)).collect())
+    } else {
+        Cow::Borrowed(text)
     }
 }
 
