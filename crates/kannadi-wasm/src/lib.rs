@@ -569,6 +569,20 @@ pub fn normalize(text: &str) -> String {
     kannadi::normalize(text)
 }
 
+/// Normalizes text to a form of the profile: "canonical", "legacy" or "search".
+/// The legacy form also mends text typed or converted with old habits, such as ೦
+/// for ಂ. See [`kannadi::normalize::normalize_as()`].
+///
+/// # Errors
+///
+/// Throws if the form is not recognized.
+#[wasm_bindgen(js_name = normalizeAs)]
+pub fn normalize_as(text: &str, form: &str) -> Result<String, JsError> {
+    let form = kannadi::normalize::Form::from_name(form)
+        .ok_or_else(|| JsError::new(&format!("unknown normalization form {form:?}")))?;
+    Ok(kannadi::normalize::normalize_as(text, form))
+}
+
 /// Splits text into aksharas and other segments. See [`kannadi::aksharas()`].
 #[wasm_bindgen]
 pub fn aksharas(text: &str) -> Vec<String> {
@@ -882,6 +896,13 @@ mod tests {
     #[test]
     fn normalizes() {
         assert_eq!(normalize("ಕಿ\u{0CD5}"), "ಕೀ");
+    }
+
+    #[test]
+    fn normalizes_as_a_form() {
+        assert_eq!(normalize_as("ಬೆ೦ಗಳೂರು", "legacy").unwrap(), "ಬೆಂಗಳೂರು");
+        assert_eq!(normalize_as("ಬೆ೦ಗಳೂರು", "Canonical").unwrap(), "ಬೆ೦ಗಳೂರು");
+        assert_eq!(normalize_as("ಬಾೞ್", "search").unwrap(), "ಬಾಳ್");
     }
 
     #[test]

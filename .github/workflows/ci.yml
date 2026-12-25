@@ -170,6 +170,19 @@ jobs:
       - run: cargo test --release --locked -p kannadi-search --features tantivy
         env:
           PROPTEST_CASES: "50000"
+      - run: rustup target add wasm32-unknown-unknown
+      - run: cargo clippy -p kannadi-search-wasm --locked --target wasm32-unknown-unknown -- -D warnings
+      - run: cargo test --locked -p kannadi-search-wasm
+      - id: wasm-bindgen
+        run: echo "version=$(web/wasm-bindgen-version.sh)" >> "$GITHUB_OUTPUT"
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen@${{ steps.wasm-bindgen.outputs.version }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: crates/kannadi-search-wasm/build.sh
+      - run: node crates/kannadi-search-wasm/test/smoke.mjs
 
   python-package:
     runs-on: ubuntu-latest

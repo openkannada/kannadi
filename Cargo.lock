@@ -856,6 +856,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "kannadi-search-wasm"
+version = "0.2.0"
+dependencies = [
+ "kannadi",
+ "kannadi-search",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "kannadi-typing"
 version = "0.2.0"
 dependencies = [

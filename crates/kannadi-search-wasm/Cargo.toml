@@ -1,0 +1,17 @@
+[package]
+name = "kannadi-search-wasm"
+description = "WebAssembly bindings for kannadi-search, for search in the browser"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+kannadi.workspace = true
+kannadi-search = { path = "../kannadi-search" }
+wasm-bindgen = "0.2.130"
