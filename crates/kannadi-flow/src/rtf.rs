@@ -224,7 +224,7 @@ pub fn read(bytes: &[u8]) -> Result<Document> {
     }
     stories.retain(|s| !s.is_empty());
     Ok(Document {
-        fonts: p.fonts,
+        fonts: p.fonts.iter().map(|f| Font::named(&f.name)).collect(),
         stories,
     })
 }
@@ -484,7 +484,7 @@ mod tests {
             .map(|p| {
                 p.iter()
                     .map(|Run { font, text }| {
-                        let name = font.and_then(|f| doc.fonts.get(f)).map(|f| f.name.trim());
+                        let name = font.and_then(|f| doc.fonts.get(f)).map(|f| f.name.as_str());
                         (name, text.as_str())
                     })
                     .collect()
@@ -583,9 +583,10 @@ mod tests {
     }
 
     #[test]
-    fn font_names_may_be_escaped_and_tables_need_no_inner_groups() {
-        let doc = read(b"{\\rtf1{\\fonttbl\\f0 Nudi\\'20Akshara;\\f1 Arial;}\\f0 P\\f1 A\\f9 x}")
-            .unwrap();
+    fn font_names_may_be_escaped_with_odd_spaces_and_tables_need_no_inner_groups() {
+        let doc =
+            read(b"{\\rtf1{\\fonttbl\\f0  Nudi\\'20\\'20Akshara ;\\f1 Arial;}\\f0 P\\f1 A\\f9 x}")
+                .unwrap();
         assert_eq!(
             runs(&doc, 0),
             [vec![

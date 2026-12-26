@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+The next release is 0.3.0, since `kannadi-flow` has a breaking change.
+
 ### Added
 
 - Shree-Lipi 7, `Layout::ShreeLipi7` and `shree-lipi-7`: text in SHREE-KAN7-0850 and SHREE-KAN7-Shreenidhi-0850, which Karnataka's school exam board uses for its SSLC papers. These fonts moved ಧಿ, ಫ, ್ಫ and ್ತ್ರ from their codes in Shree-Kan-0850. The fonts were known as legacy fonts with no table, so 22 papers of 2021 to 2024 gave no Kannada; they now give 122,752 Kannada characters with 18 unknown glyphs and 3 malformed syllables. Some phrases in these PDFs are saved as pictures and are still missing.
@@ -15,14 +17,15 @@
 
 ### Changed
 
-- `kannadi-flow`: `Part::Text` is `Part::Text { font, text }`, with the font of the run it came from. Text in 2 fonts gives 2 parts.
+- `kannadi-flow`: `Part::Text` is `Part::Text { font, text }`, with the font of the run it came from. Text in 2 fonts gives 2 parts. Breaking: code that matches `Part::Text(text)` needs `Part::Text { text, .. }`, and the variant is `#[non_exhaustive]`, so only this crate can build one.
+- Font names in DOC and RTF files lose the spaces around them, and have 1 space between words.
 - `Layout::ALL` has 6 entries, with `Layout::ShreeLipi7` last, so its type is `[Layout; 6]`. Code that names the type `[Layout; 5]` needs the new length. `best_layout` gives a text that reads equally well in 2 layouts to the first of them.
 - `kannadi to-nudi` sets text from a NudiUni font in the older font of the same number, such as Nudi 05 e for NudiUni05e, unless `--font` names a font for all of it.
 - `legacy::draws_kannada_digits` knows the `k` fonts of Nudi web, vedic and kvk, Nudi Akshara, Nudi B-Akshara, BAkshara1, Nudi 18 e and the NudiUni `k` fonts. Digits in these fonts become ೦ to ೯ in DOC, RTF and PDF files.
 
 ### Fixed
 
-- The fonts named BRH Latin, Oriya, Gurumukhi, Kalidasa and Braille are no longer known as Nudi fonts. In HTML, DOCX, DOC and RTF files their text came out as Kannada.
+- The fonts named BRH Latin, Oriya, Odia, Gurumukhi, Punjabi, Assamese, Kalidasa and Braille are no longer known as Nudi fonts. In HTML, DOCX, DOC and RTF files their text came out as Kannada.
 - Baraha Kan, Kan New, Kan Vedic, Kan Music, Baraha Vijay and Kai Baraha, which came before the BRH fonts and have other codes, are known as legacy fonts with no table. DOC and RTF files kept their codes with no report.
 - PDF: where the ToUnicode map and the embedded TrueType font file give a glyph of a legacy font different codes, the font file's is used. Word 2010 writes maps for SHREE-KAN7-0850 that give 6 glyphs a code 2 too low, so ನ and ಪ came out as other letters.
 - Shree-Lipi: codes 5D (ಶ್ರಿ), 83 and 84 (ೃ and ೖ after a subscript), 94 (ಱ), F8 (್ಪ್ರ), FD (ಜ್ಞ) and BF E5 (ಯ್) are read. 5D, 84 and 94 came out as punctuation with no report. The encoder no longer writes ] and „ as themselves, since the font draws ಶ್ರಿ and ೖ there; it reports them as unencodable.

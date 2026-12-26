@@ -19,6 +19,7 @@ pub enum Part {
     /// Text to keep as it is, joined across runs in 1 font. `font` is its index in
     /// [`Document::fonts`], or `None` for a run with no font and for characters in
     /// a legacy run that are not glyph codes, such as Unicode Kannada.
+    #[non_exhaustive]
     Text { font: Option<usize>, text: String },
     /// A run in a legacy font with no table, by its index in
     /// [`Document::fonts`]. Each run is its own part.

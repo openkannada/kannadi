@@ -523,7 +523,9 @@ impl WordText {
                 layout,
                 kannada_digits,
             } => self.push(codes, Some(*layout), *kannada_digits, ""),
-            kannadi_flow::Part::Text { font, text } => self.push(text, None, false, name(*font)),
+            kannadi_flow::Part::Text { font, text, .. } => {
+                self.push(text, None, false, name(*font))
+            }
             kannadi_flow::Part::NoTable { font, text } => {
                 self.push(text, None, false, name(Some(*font)))
             }
