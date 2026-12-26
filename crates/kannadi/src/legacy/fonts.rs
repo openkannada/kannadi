@@ -6,8 +6,10 @@ use super::Layout;
 /// this crate has no table for. Case, spaces, quotes and punctuation in the name
 /// are ignored.
 ///
-/// - [`Layout::Nudi`]: the ANSI Nudi fonts up to version 5 (Nudi 01 e, Nudi
-///   Akshara) and Baraha's BRH fonts for Kannada. The Unicode
+/// - [`Layout::Nudi`]: the ANSI Nudi fonts up to version 5 (Nudi 01 e to Nudi 28 k,
+///   Nudi web, Nudi vedic, Nudi kvk, Nudi Akshar, Nudi Akshara) and Baraha's BRH
+///   fonts for Kannada. The PostScript names some of them carry in PDF files, such
+///   as Nudi-02 and K-vanjre-10, are known too. The Unicode
 ///   Nudi fonts, such as Nudi Parijatha, names that say Uni or Unicode, and
 ///   Baraha's BRH fonts for other scripts are not legacy Kannada fonts.
 /// - [`Layout::Akruti`]: AkrutiKndPadma and its weights. Other Akruti Kannada
@@ -51,9 +53,13 @@ pub fn font_layout(name: &str) -> Option<Layout> {
     {
         return Some(Layout::ShreeLipi);
     }
+    if NUDI_POSTSCRIPT_NAMES.contains(&key.as_str()) {
+        return Some(Layout::Nudi);
+    }
     let rest = key.strip_prefix("nudi")?;
-    let numbered = rest.len() >= 3 && rest[..2].bytes().all(|b| b.is_ascii_digit());
-    (numbered || rest.starts_with("akshar")).then_some(Layout::Nudi)
+    let numbered = rest.len() >= 2 && rest.bytes().take(2).all(|b| b.is_ascii_digit());
+    let named = NUDI_FAMILIES.iter().any(|f| rest.starts_with(f));
+    (numbered || named).then_some(Layout::Nudi)
 }
 
 /// True for a font that stores Kannada as glyph codes in place of letters: the
@@ -72,20 +78,100 @@ pub fn is_legacy_font(name: &str) -> bool {
     font_layout(name).is_some() || is_shree_lipi(&key(name))
 }
 
-/// True for the `k` variants of the numbered Nudi fonts, such as Nudi 04 k, which
-/// draw Kannada digits at the ASCII digit codes.
+/// True for the Nudi fonts that draw Kannada digits at the ASCII digit codes: the
+/// `k` fonts, such as Nudi 04 k, Nudi web 01 k and the Unicode NudiUni04k, and the
+/// older fonts named Akshara. Those named Akshar draw Latin digits.
 ///
 /// ```
 /// use kannadi::legacy::draws_kannada_digits;
 ///
 /// assert!(draws_kannada_digits("Nudi 04 k"));
+/// assert!(draws_kannada_digits("Nudi Akshara-02"));
 /// assert!(!draws_kannada_digits("Nudi 01 e"));
+/// assert!(!draws_kannada_digits("Nudi Akshar-02"));
 /// ```
 pub fn draws_kannada_digits(name: &str) -> bool {
-    key(name).strip_prefix("nudi").is_some_and(|rest| {
-        let b = rest.as_bytes();
-        b.len() >= 3 && b[0].is_ascii_digit() && b[1].is_ascii_digit() && b[2] == b'k'
-    })
+    let key = key(name);
+    let Some(rest) = key.strip_prefix("nudi") else {
+        return false;
+    };
+    let rest = rest.strip_prefix("uni").unwrap_or(rest);
+    if rest.starts_with("akshara") || rest.starts_with("bakshara") {
+        return !rest.starts_with("bakshara2");
+    }
+    let style = ["vedic", "kvk", "web"]
+        .iter()
+        .find_map(|f| rest.strip_prefix(f))
+        .or_else(|| {
+            rest.starts_with(|c: char| c.is_ascii_digit())
+                .then_some(rest)
+        });
+    let is_k = style.is_some_and(|s| {
+        s.trim_start_matches(|c: char| c.is_ascii_digit())
+            .starts_with('k')
+    });
+    is_k || key.starts_with("nudi18e")
+}
+
+/// The Unicode font of the same design as a numbered Nudi font: NudiUni05e for
+/// Nudi 05 e. Kannada Ganaka Parishat made these for Nudi 01 to Nudi 20. Gives
+/// `None` for every other font.
+///
+/// ```
+/// use kannadi::legacy::{nudi_legacy_font, nudi_unicode_font};
+///
+/// assert_eq!(nudi_unicode_font("Nudi 05 e").as_deref(), Some("NudiUni05e"));
+/// assert_eq!(nudi_legacy_font("NudiUni05e").as_deref(), Some("Nudi 05 e"));
+/// assert_eq!(nudi_unicode_font("Nudi 25 e"), None);
+/// ```
+pub fn nudi_unicode_font(name: &str) -> Option<String> {
+    let key = key(name);
+    let (number, digits) = numbered_design(key.strip_prefix("nudi")?)?;
+    Some(format!("NudiUni{number}{digits}"))
+}
+
+/// The legacy font of the same design as a Unicode NudiUni font, the inverse of
+/// [`nudi_unicode_font`].
+pub fn nudi_legacy_font(name: &str) -> Option<String> {
+    let key = key(name);
+    let (number, digits) = numbered_design(key.strip_prefix("nudiuni")?)?;
+    Some(legacy_name(number, digits))
+}
+
+/// The numbered Nudi font that draws the letters of `name` with Kannada digits
+/// (its `k` font) or Latin ones (its `e` font). Gives `None` for a font not made
+/// in such a pair.
+///
+/// ```
+/// use kannadi::legacy::nudi_font_with_digits;
+///
+/// assert_eq!(nudi_font_with_digits("Nudi 05 e", true).as_deref(), Some("Nudi 05 k"));
+/// assert_eq!(nudi_font_with_digits("Nudi 05 e", false).as_deref(), Some("Nudi 05 e"));
+/// assert_eq!(nudi_font_with_digits("BRH Kannada", true), None);
+/// ```
+pub fn nudi_font_with_digits(name: &str, kannada: bool) -> Option<String> {
+    let key = key(name);
+    let rest = key.strip_prefix("nudi")?;
+    let number = rest.get(..2).filter(|n| is_number(n, 28))?;
+    matches!(&rest[2..], "e" | "k").then(|| legacy_name(number, if kannada { "k" } else { "e" }))
+}
+
+/// The number and `e` or `k` of a design made both as a legacy and a Unicode font.
+fn numbered_design(rest: &str) -> Option<(&str, &str)> {
+    let (number, digits) = (rest.get(..2)?, rest.get(2..)?);
+    (is_number(number, 20) && matches!(digits, "e" | "k")).then_some((number, digits))
+}
+
+fn is_number(text: &str, last: u8) -> bool {
+    text.bytes().all(|b| b.is_ascii_digit())
+        && text.parse().is_ok_and(|n: u8| (1..=last).contains(&n))
+}
+
+/// A numbered font's family name, which Word matches exactly.
+fn legacy_name(number: &str, digits: &str) -> String {
+    // KaGaPa's font files name number 17 with 2 spaces.
+    let space = if number == "17" { "  " } else { " " };
+    format!("Nudi {number}{space}{digits}")
 }
 
 /// Shree-Kan followed by its number, as in Shree-Kan-0850 and SHREE-KAN-0851.
@@ -103,6 +189,12 @@ fn key(name: &str) -> String {
         .collect::<String>()
         .to_ascii_lowercase()
 }
+
+/// Nudi fonts named by a word in place of a number.
+const NUDI_FAMILIES: [&str; 4] = ["akshar", "vedic", "kvk", "web"];
+
+/// Names inside the font files of Nudi Akshar and Akshara 05, 11, 12 and 14.
+const NUDI_POSTSCRIPT_NAMES: [&str; 2] = ["kvanjre10", "sri04ethin"];
 
 /// Baraha also made BRH fonts for these scripts, in other layouts.
 const BRH_OTHER_SCRIPTS: [&str; 10] = [
@@ -133,6 +225,14 @@ mod tests {
             "BRHKannada-Bold",
             "\"BRH Sirigannada\"",
             "brh kasturi",
+            "Nudi 28 k",
+            "Nudi web 01 e",
+            "Nudiweb01eBold",
+            "Nudi vedic k",
+            "Nudi kvk e",
+            "Nudi-02",
+            "K-vanjre-10",
+            "Sri04ethin",
         ] {
             assert_eq!(font_layout(f), Some(Layout::Nudi), "{f}");
         }
@@ -181,6 +281,11 @@ mod tests {
         for f in [
             "Nudi Parijatha",
             "NudiUni01e",
+            "NudiUniAnanth05e",
+            "Nudi Diacritic",
+            "Nudi KSCLP",
+            "Nudi ISCII",
+            "Nudi",
             "Nudi Unicode 01",
             "BRH Devanagari",
             "BRH Telugu",
@@ -217,11 +322,97 @@ mod tests {
 
     #[test]
     fn kannada_digit_fonts() {
-        for f in ["Nudi 04 k", "Nudi01k", "Nudi01k-Bold", "Nudi 05 k Bold"] {
+        for f in [
+            "Nudi 04 k",
+            "Nudi01k",
+            "Nudi01k-Bold",
+            "Nudi01k-Italic",
+            "Nudi 05 k Bold",
+            "Nudi web 01 k",
+            "Nudi vedic k",
+            "Nudi kvk k",
+            "Nudi Akshara",
+            "Nudi Akshara-02",
+            "Nudi B-Akshara",
+            "Nudi BAkshara1",
+            "Nudi 18 e",
+            "NudiUni04k",
+        ] {
             assert!(draws_kannada_digits(f), "{f}");
         }
-        for f in ["Nudi 01 e", "NudiAkshara", "BRH Kannada", "AkrutiKndPadma"] {
+        for f in [
+            "Nudi 01 e",
+            "Nudi web 01 e",
+            "Nudi vedic e",
+            "Nudi kvk e",
+            "Nudi Akshar",
+            "Nudi Akshar-02",
+            "NudiB-Akshar",
+            "Nudi BAkshar1",
+            "Nudi BAkshara2",
+            "NudiUni18e",
+            "NudiUni01e",
+            "NudiKSCLP",
+            "BRH Kannada",
+            "AkrutiKndPadma",
+        ] {
             assert!(!draws_kannada_digits(f), "{f}");
+        }
+    }
+
+    #[test]
+    fn numbered_nudi_fonts_pair_with_their_unicode_fonts() {
+        for n in 1..=20 {
+            for digits in ["e", "k"] {
+                let unicode = format!("NudiUni{n:02}{digits}");
+                let legacy = nudi_legacy_font(&unicode).unwrap();
+                assert_eq!(nudi_unicode_font(&legacy), Some(unicode));
+                assert_eq!(font_layout(&legacy), Some(Layout::Nudi));
+            }
+        }
+        assert_eq!(
+            nudi_legacy_font("Nudi Uni 01 k").as_deref(),
+            Some("Nudi 01 k")
+        );
+        assert_eq!(
+            nudi_legacy_font("NudiUni17e").as_deref(),
+            Some("Nudi 17  e")
+        );
+        for f in [
+            "Nudi 21 e",
+            "Nudi 00 e",
+            "Nudi web 01 e",
+            "Nudi",
+            "NudiUni01e",
+            "ನುಡಿ",
+        ] {
+            assert_eq!(nudi_unicode_font(f), None, "{f}");
+        }
+        for f in [
+            "Nudi 01 e",
+            "NudiUni21e",
+            "NudiUni",
+            "Nudi Parijatha",
+            "Tunga",
+        ] {
+            assert_eq!(nudi_legacy_font(f), None, "{f}");
+        }
+    }
+
+    #[test]
+    fn a_numbered_font_has_a_pair_for_each_kind_of_digit() {
+        assert_eq!(
+            nudi_font_with_digits("Nudi 25 k", false).as_deref(),
+            Some("Nudi 25 e")
+        );
+        for f in [
+            "Nudi 29 e",
+            "Nudi web 01 e",
+            "Nudi Akshar-02",
+            "NudiUni01e",
+            "Tunga",
+        ] {
+            assert_eq!(nudi_font_with_digits(f, true), None, "{f}");
         }
     }
 }

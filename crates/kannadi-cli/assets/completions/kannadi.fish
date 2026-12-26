@@ -44,10 +44,11 @@ complete -c kannadi -n "__fish_kannadi_using_subcommand to-unicode" -l legacy-fo
 complete -c kannadi -n "__fish_kannadi_using_subcommand to-unicode" -l strict -d 'Exit with status 1 if any file has unknown glyphs, malformed syllables or unencodable characters; likely typos do not count'
 complete -c kannadi -n "__fish_kannadi_using_subcommand to-unicode" -l kannada-digits -d 'Write digits as Kannada digits, for text set in the k variants of the Nudi fonts'
 complete -c kannadi -n "__fish_kannadi_using_subcommand to-unicode" -l keep-zeros -d 'Keep a zero typed between letters as a digit; by default it becomes ಂ'
+complete -c kannadi -n "__fish_kannadi_using_subcommand to-unicode" -l nudi-uni -d 'Set text from Nudi 01 to Nudi 20 in the Unicode Nudi font of the same number, such as NudiUni05e for Nudi 05 e, in HTML and DOCX files. Other text takes --font'
 complete -c kannadi -n "__fish_kannadi_using_subcommand to-unicode" -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c kannadi -n "__fish_kannadi_using_subcommand to-unicode" -s V -l version -d 'Print version'
 complete -c kannadi -n "__fish_kannadi_using_subcommand to-nudi" -s o -l out -d 'Folder to write the converted files and reports to' -r -F
-complete -c kannadi -n "__fish_kannadi_using_subcommand to-nudi" -l font -d 'Font to set converted text in, in HTML and DOCX files' -r
+complete -c kannadi -n "__fish_kannadi_using_subcommand to-nudi" -l font -d 'Font to set converted text in, in HTML and DOCX files. By default, text in a Unicode Nudi font takes the older font of the same number, such as Nudi 05 e for NudiUni05e, and other text takes Nudi 01 e' -r
 complete -c kannadi -n "__fish_kannadi_using_subcommand to-nudi" -l legacy-font -d 'Treat this font as a legacy font too, so text already set in it is left as it is. Repeat for more fonts' -r
 complete -c kannadi -n "__fish_kannadi_using_subcommand to-nudi" -l strict -d 'Exit with status 1 if any file has unknown glyphs, malformed syllables or unencodable characters; likely typos do not count'
 complete -c kannadi -n "__fish_kannadi_using_subcommand to-nudi" -s h -l help -d 'Print help (see more with \'--help\')'

@@ -35,7 +35,7 @@ fn convert_with_limit(
         };
         report.rows.push(not_converted(location, detail));
     }
-    let legacy = LegacyConverter::new(settings, options);
+    let legacy = LegacyConverter::new(options);
     let mut out = String::new();
     for (i, page) in pdf.pages.iter().enumerate() {
         if i > 0 {
@@ -177,6 +177,111 @@ mod tests {
         content.extend_from_slice(b") Tj ET");
         let (text, _) = run(&pdf(vec![("F1", simple_font("Nudi 01 e"))], &content));
         assert_eq!(text, "ಕನ್ನಡ ಕನ್ನಡ\n");
+    }
+
+    /// The pattern of the heading of a panchayat's file list (haveri, Ghostscript
+    /// 8.15): each phrase is drawn 4 times, a quarter point apart, in pieces.
+    #[test]
+    fn a_phrase_drawn_again_in_pieces_is_read_once() {
+        let phrase = b"[(P\xC0) -6 (\xA3\xC0\xDF) -8 (q\xC0) -300 (P\xC0)] TJ ";
+        let mut content = b"BT /F1 12 Tf 72 700 Td ".to_vec();
+        for (i, step) in ["-0.24 -0.24 Td ", "0.24 0 Td ", "-0.24 0.24 Td ", ""]
+            .iter()
+            .enumerate()
+        {
+            content.extend_from_slice(phrase);
+            if i == 3 {
+                content.extend_from_slice(b"80 0 Td (q\xC0) Tj ");
+            }
+            content.extend_from_slice(step.as_bytes());
+        }
+        content.extend_from_slice(b"ET");
+        let (text, _) = run(&pdf(vec![("F1", simple_font("Nudi 01 e"))], &content));
+        assert_eq!(text, "ಕನ್ನಡ ಕ ಡ\n");
+    }
+
+    /// A list of farmers printed twice in place (Khanapur, 2023), with the head
+    /// stroke C0 and the subscripts in strings of their own that have no width.
+    #[test]
+    fn a_copy_takes_its_strings_of_no_width_with_it() {
+        let mut font = simple_font("Nudi 01 e");
+        let widths = font.get_mut(b"Widths").unwrap().as_array_mut().unwrap();
+        widths[0xC0 - 32] = 0.into();
+        widths[0xDF - 32] = 0.into();
+        let line = b"(P) Tj (\xC0) Tj (\xA3) Tj (\xC0) Tj (\xDF) Tj (q) Tj (\xC0) Tj ";
+        let mut content = b"BT /F1 12 Tf 72 700 Td ".to_vec();
+        content.extend_from_slice(line);
+        content.extend_from_slice(b"1 0 0 1 72 700 Tm ");
+        content.extend_from_slice(line);
+        content.extend_from_slice(b"ET");
+        let (text, _) = run(&pdf(vec![("F1", font)], &content));
+        assert_eq!(text, "ಕನ್ನಡ\n");
+    }
+
+    #[test]
+    fn a_word_gap_after_a_copy_is_kept() {
+        // ಕನ್ನ with its subscript drawn twice, then ಡ.
+        let mut font = simple_font("Nudi 01 e");
+        let widths = font.get_mut(b"Widths").unwrap().as_array_mut().unwrap();
+        widths[0xDF - 32] = 0.into();
+        let content = b"BT /F1 12 Tf 72 700 Td [(P\xC0\xA3\xC0) (\xDF) (\xDF) -300 (q\xC0)] TJ ET";
+        let (text, _) = run(&pdf(vec![("F1", font)], content));
+        assert_eq!(text, "ಕನ್ನ ಡ\n");
+        // A copy of ಕ and its space, then the next word: 1 space.
+        let content = b"BT /F1 12 Tf 72 700 Td (P\xC0 ) Tj 0 0 Td [(P\xC0 ) -300 (q\xC0)] TJ ET";
+        let (text, _) = run(&pdf(vec![("F1", simple_font("Nudi 01 e"))], content));
+        assert_eq!(text, "ಕ ಡ\n");
+        // The gap is after 2 copies, and the copy of ಡ takes it.
+        let content = b"BT /F1 12 Tf 72 700 Td [(P\xC0) -300 (q\xC0)] TJ \
+            0 0 Td [(P\xC0) -300 (q\xC0) (\xA3\xC0)] TJ ET";
+        let (text, _) = run(&pdf(vec![("F1", simple_font("Nudi 01 e"))], content));
+        assert_eq!(text, "ಕ ಡನ\n");
+        // A new line drops the gap.
+        let content = b"BT /F1 12 Tf 72 700 Td (P\xC0) Tj 0 0 Td [(P\xC0) -300] TJ \
+            0 -14 Td (q\xC0) Tj ET";
+        let (text, _) = run(&pdf(vec![("F1", simple_font("Nudi 01 e"))], content));
+        assert_eq!(text, "ಕ\nಡ\n");
+    }
+
+    #[test]
+    fn strings_in_a_font_with_no_widths_are_not_taken_for_copies() {
+        let mut font = simple_font("Nudi 01 e");
+        font.set("Widths", vec![Object::Integer(0); 224]);
+        let content = b"BT /F1 12 Tf 72 700 Td (P\xC0) Tj (\xA3\xC0) Tj (P\xC0) Tj ET";
+        let (text, _) = run(&pdf(vec![("F1", font)], content));
+        assert_eq!(text, "ಕನಕ\n");
+    }
+
+    #[test]
+    fn a_syllable_wrapped_onto_the_next_line_is_joined() {
+        // ಮೀಸಲಾತಿ in a narrow column, wrapped before ಾ.
+        let content =
+            b"BT /F1 12 Tf 72 700 Td (\xAB\xC4\xC3\xB8\xC0\xAE) Tj 0 -14 Td (\xC1w) Tj ET";
+        let (text, report) = run(&pdf(vec![("F1", simple_font("Nudi 01 e"))], content));
+        assert_eq!(text, "ಮೀಸಲಾ\nತಿ\n");
+        assert!(report.is_empty(), "{:?}", report.rows);
+    }
+
+    #[test]
+    fn a_wrapped_syllable_joins_only_its_own_table_cell() {
+        let read = |content: &[u8]| run(&pdf(vec![("F1", simple_font("Nudi 01 e"))], content)).0;
+        // The first cell wraps, and the row's last cell is ಕ.
+        let first = b"BT /F1 12 Tf 72 700 Td (\xAB\xC4\xC3\xB8\xC0\xAE) Tj 50 0 Td (P\xC0) Tj \
+            -50 -14 Td (\xC1w) Tj ET";
+        assert_eq!(read(first), "ಮೀಸಲ ಕ\nಾತಿ\n");
+        // A justified line, with a gap of 0.93 of the font size between words.
+        let justified =
+            b"BT /F1 12 Tf 72 700 Td (P\xC0) Tj 23.2 0 Td (\xAB\xC4\xC3\xB8\xC0\xAE) Tj \
+            -23.2 -14 Td (\xC1w) Tj ET";
+        assert_eq!(read(justified), "ಕ ಮೀಸಲಾ\nತಿ\n");
+        // The last cell wraps, a little to the left as centered text does.
+        let last = b"BT /F1 12 Tf 72 700 Td (P\xC0) Tj 48 0 Td (\xAB\xC4\xC3\xB8\xC0\xAE) Tj \
+            -2 -14 Td (\xC1w) Tj ET";
+        assert_eq!(read(last), "ಕ ಮೀಸಲಾ\nತಿ\n");
+        // The next line is in a column to the right.
+        let right = b"BT /F1 12 Tf 72 700 Td (\xAB\xC4\xC3\xB8\xC0\xAE) Tj \
+            100 -14 Td (\xC1w) Tj ET";
+        assert_eq!(read(right), "ಮೀಸಲ\nಾತಿ\n");
     }
 
     #[test]
@@ -327,14 +432,22 @@ endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n";
             0.into(),
             (-20).into(),
         ]);
+        let upper = form(vec![
+            1.into(),
+            0.into(),
+            0.into(),
+            1.into(),
+            0.into(),
+            20.into(),
+        ]);
         let pages = doc.new_object_id();
         let contents = doc.add_object(Stream::new(
             dictionary! {},
-            b"/X1 Do /X1 Do /X2 Do /X1 Do".to_vec(),
+            b"/X1 Do /X1 Do /X2 Do /X1 Do /X3 Do /X1 Do".to_vec(),
         ));
         let page = doc.add_object(dictionary! {
             "Type" => "Page", "Parent" => pages, "Contents" => contents,
-            "Resources" => dictionary! { "XObject" => dictionary! { "X1" => identity, "X2" => lower } },
+            "Resources" => dictionary! { "XObject" => dictionary! { "X1" => identity, "X2" => lower, "X3" => upper } },
         });
         doc.objects.insert(
             pages,

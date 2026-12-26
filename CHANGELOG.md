@@ -7,8 +7,24 @@
 - `kannadi-flow`: `pdf::read`, the PDF reader moved out of `kannadi-cli` behind a new `pdf` feature. It gives each page's lines as legacy glyph codes with their layout and text to keep, marks where a paragraph starts by the gap above a line, lists the pages and fonts it left out, and refuses a PDF that needs a password to open. `kannadi to-unicode` reads PDFs through it, with output unchanged on 7 public PDFs and the test suite.
 - `kannadi-wasm`: `readPdf(bytes)`, behind the `pdf` feature, reads a PDF into the same segments as `readWord`, with an empty line between paragraphs and pages, and lists the pages, fonts and glyphs it could not read. It throws a plain message for a PDF that needs a password, has no text layer, or has no Kannada it can read. The feature takes the module from 696 KB to 1.3 MB, so a page can load that build only when a PDF is opened. Font encodings are read from tables kept in `kannadi-flow`: lopdf looks glyph names up in 1 function of 527 KB of WebAssembly, which Node 24 runs out of memory compiling.
 
+- `legacy::nudi_unicode_font` and `nudi_legacy_font`: the NudiUni font of the same design as a numbered Nudi font, and back. `nudi_font_with_digits`: its `k` or `e` font.
+- `kannadi to-unicode --nudi-uni` sets text from Nudi 01 to Nudi 20 in the NudiUni font of the same number, for moving a document from Nudi 4 to Nudi 6.
+- `kannadi-wasm`: `syllableStarts(text, layout)`, the offsets where legacy text can be cut without splitting a syllable.
+
+### Changed
+
+- `kannadi to-nudi` sets text from a NudiUni font in the older font of the same number, such as Nudi 05 e for NudiUni05e, unless `--font` names a font for all of it.
+- `legacy::draws_kannada_digits` knows the `k` fonts of Nudi web, vedic and kvk, Nudi Akshara, Nudi B-Akshara, BAkshara1, Nudi 18 e and the NudiUni `k` fonts. Digits in these fonts become ೦ to ೯ in DOC, RTF and PDF files.
+
 ### Fixed
 
+- HTML and DOCX: ASCII digits in a font that draws them as Kannada digits, such as Nudi 01 k, become ೦ to ೯. They stayed ASCII.
+- `kannadi to-nudi` sets digits that show as Kannada in the `k` font and Latin ones in the `e` font, with `--font` too. In Nudi 01 e, Kannada digits showed as Latin digits.
+- Nudi vedic, Nudi kvk and Nudi web fonts, and the names Nudi-01, K-vanjre-10 and Sri04ethin inside older font files, are read as Nudi.
+- The encoder leaves out a ZWNJ or ZWJ after a final virama with no consonant next, where it changes nothing, and does not report it. On 600 Unicode documents set in Tunga, converted to Nudi and back, reported problems fall from 48,603 to 2,706.
+- The encoder writes virama + ZWJ before a consonant, as in ಯೂನಿಕೋಡ್‍ಗೆ from the help file of Nudi 6.5, as a visible virama, which is how fonts draw it (rule C7), and ರ + virama + ZWJ as ರ and the subscript (rule C6). It wrote a conjunct and reported the ZWJ.
+- PDF: a phrase drawn again in pieces to look bold is read once. It was read 4 times, with the pieces mixed.
+- PDF: a syllable that wraps onto the next line of its column goes back to the line it starts on. Its sign was reported as malformed on the next line.
 - All layouts: ಆ with the subscript ಯ, the spelling of the English vowel in ಆ್ಯಸಿಡ್ and ಆ್ಯಂಗಲ್, reads without a malformed report, and the encoder writes it as ಆ and the subscript glyph, as typists draw it. It wrote a visible virama and a full ಯ, which read back with a ZWNJ. `aksharas` keeps ಆ್ಯ in 1 akshara; any other virama on a vowel letter is still a malformed segment of its own. On the 37,449 words of the Wikipedia test set, Nudi writes every Kannada character, and every word it has glyphs for reads back as the same text, a stray ೊ with no letter as its 2 canonical parts; `tests/wiki_roundtrip.rs` checks both. In 102 government notices, 2 such words lose their malformed report.
 - Nudi: code 8A reads as the en dash U+2013, as in 2011–2012 and 14550–26700 in budget papers of 2011 and 2013. It was reported as an unknown glyph Š. The encoder writes the en dash as 8A, a glyph the fonts draw.
 - Nudi B-Akshara: code 88 reads as ಊ, which the encoder can now write. It was reported as unknown, as in ಊರಿನ in the 2016 Assembly debates.

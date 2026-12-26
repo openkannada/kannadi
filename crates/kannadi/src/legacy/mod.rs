@@ -23,7 +23,10 @@ pub use decode::{
     Options, Unknown,
 };
 pub use encode::{from_unicode, unicode_to_nudi, Encoding, Unencodable};
-pub use fonts::{draws_kannada_digits, font_layout, is_legacy_font};
+pub use fonts::{
+    draws_kannada_digits, font_layout, is_legacy_font, nudi_font_with_digits, nudi_legacy_font,
+    nudi_unicode_font,
+};
 
 use std::fmt;
 use std::str::FromStr;

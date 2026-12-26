@@ -9,7 +9,7 @@ use quick_xml::Reader;
 
 use crate::convert::Fonts;
 
-use super::styles::{font_setting, FontSetting};
+use super::styles::{run_fonts, RunFonts};
 use super::xml::attr;
 
 #[derive(Debug, Default)]
@@ -57,8 +57,8 @@ pub struct Properties {
     pub style: Option<String>,
     pub style_element: Option<Element>,
     pub fonts: Option<Element>,
-    /// What the run's own `w:rFonts` says.
-    pub font: FontSetting,
+    /// The fonts the run's own `w:rFonts` sets.
+    pub set_fonts: RunFonts,
     pub bold: Option<Element>,
     pub bold_cs: Option<Element>,
     pub italic: Option<Element>,
@@ -249,11 +249,7 @@ impl Scanner<'_> {
                 }
             }
             name => {
-                let font = if name == "w:rFonts" {
-                    font_setting(e, self.fonts)
-                } else {
-                    FontSetting::Inherit
-                };
+                let set_fonts = (name == "w:rFonts").then(|| run_fonts(e, self.fonts));
                 let style = (name == "w:rStyle").then(|| attr(e, "w:val")).flatten();
                 let Some(p) = self.property() else { return };
                 let slot = match name {
@@ -262,7 +258,7 @@ impl Scanner<'_> {
                         &mut p.style_element
                     }
                     "w:rFonts" => {
-                        p.font = font;
+                        p.set_fonts = set_fonts.unwrap_or_default();
                         &mut p.fonts
                     }
                     "w:b" => &mut p.bold,

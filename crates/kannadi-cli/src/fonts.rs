@@ -28,18 +28,19 @@ pub fn first_family(list: &str) -> &str {
         .trim_matches(|c| c == '"' || c == '\'')
 }
 
-/// A `font-family` list with each legacy family replaced by `font`, in `quote`
-/// marks when given.
+/// A `font-family` list with each legacy family replaced by the font
+/// `replacement` gives for it, in `quote` marks when given.
 pub fn replace_legacy(
     list: &str,
-    font: &str,
     quote: Option<char>,
     extra: &[(String, Layout)],
+    replacement: impl Fn(&str) -> String,
 ) -> String {
     list.split(',')
         .map(|family| {
             if is_legacy(family, extra) {
                 let lead = &family[..family.len() - family.trim_start().len()];
+                let font = replacement(family);
                 let q = quote.map(String::from).unwrap_or_default();
                 format!("{lead}{q}{font}{q}")
             } else {
@@ -68,15 +69,18 @@ mod tests {
     fn family_lists() {
         assert_eq!(first_family(" \"BRH Kannada\", serif"), "BRH Kannada");
         assert_eq!(
-            replace_legacy(
-                "\"BRH Kannada\", serif",
-                "Noto Sans Kannada",
-                Some('"'),
-                &[]
-            ),
+            replace_legacy("\"BRH Kannada\", serif", Some('"'), &[], |_| {
+                "Noto Sans Kannada".into()
+            }),
             "\"Noto Sans Kannada\", serif"
         );
-        assert_eq!(replace_legacy("BRH Kannada", "Tunga", None, &[]), "Tunga");
-        assert_eq!(replace_legacy("Arial", "X", Some('"'), &[]), "Arial");
+        assert_eq!(
+            replace_legacy("BRH Kannada", None, &[], |_| "Tunga".into()),
+            "Tunga"
+        );
+        assert_eq!(
+            replace_legacy("Arial", Some('"'), &[], |_| "X".into()),
+            "Arial"
+        );
     }
 }

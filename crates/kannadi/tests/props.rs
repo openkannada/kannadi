@@ -266,6 +266,32 @@ proptest! {
     }
 
     #[test]
+    fn a_joiner_that_changes_nothing_never_stops_a_round_trip(
+        word in nudi_word(),
+        joiner in prop::sample::select(vec!["\u{200C}", "\u{200D}"]),
+        after in prop::sample::select(vec!["", " ", ".", "ಅ", "7", "\n"]),
+    ) {
+        let text = format!("{word}ಕ್{joiner}{after}");
+        let encoded = unicode_to_nudi(&text);
+        prop_assert!(encoded.is_clean(), "{:?}", encoded);
+        let back = nudi_to_unicode(&encoded.text, &Options::default());
+        prop_assert_eq!(back.text, normalize(&text));
+    }
+
+    #[test]
+    fn zwj_before_a_consonant_round_trips_as_fonts_draw_it(
+        before in nudi_word(),
+        base in prop::sample::select(vec!["ಕ", "ಡ", "ರ", "ಸ್ತ"]),
+        after in prop::sample::select(vec!["ಗೆ", "ಲ್ಯಾ", "ಯ", "ರಿ"]),
+    ) {
+        let text = format!("{before}{base}್\u{200D}{after}");
+        let encoded = unicode_to_nudi(&text);
+        prop_assert!(encoded.is_clean(), "{:?}", encoded);
+        let back = nudi_to_unicode(&encoded.text, &Options::default());
+        prop_assert_eq!(back.text, normalize(&text));
+    }
+
+    #[test]
     fn akruti_roundtrip_words(
         words in prop::collection::vec(akruti_word(), 1..4),
         number in "[೧-೯]{0,3}",
