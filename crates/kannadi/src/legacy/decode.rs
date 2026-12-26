@@ -164,7 +164,7 @@ pub fn best_layout(text: &str) -> Layout {
 /// The layout with the lowest score, then the first in [`Layout::ALL`], trying
 /// layouts in `order`. Every count in a score only grows as the text is read, so a
 /// layout whose score so far already loses to a finished layout's is dropped.
-fn best_in_order(text: &str, order: [Layout; 5]) -> Layout {
+fn best_in_order(text: &str, order: [Layout; Layout::ALL.len()]) -> Layout {
     let mut best: Option<(Score, Layout)> = None;
     for layout in order {
         let bound = best.map(|(score, l)| (score, l.index()));
@@ -180,7 +180,7 @@ fn best_in_order(text: &str, order: [Layout; 5]) -> Layout {
 
 /// The layouts in the order their scores on the start of `text` rank them, so that
 /// [`best_layout`] most likely tries the winner first and the rest stop early.
-fn trial_order(text: &str) -> [Layout; 5] {
+fn trial_order(text: &str) -> [Layout; Layout::ALL.len()] {
     let mut order = Layout::ALL;
     if text.len() > SAMPLE {
         let mut end = SAMPLE;
@@ -272,7 +272,7 @@ pub fn syllable_starts(text: &str, layout: Layout) -> Vec<usize> {
             }
             Some((entry, len)) => {
                 virama |= matches!(entry, Entry::Virama);
-                (matches!(entry, Entry::Literal(_)), len)
+                (matches!(entry, Entry::Literal(_) | Entry::None), len)
             }
             None => (true, 1),
         };
@@ -292,12 +292,12 @@ pub fn nudi_syllable_starts(text: &str) -> Vec<usize> {
     syllable_starts(text, Layout::Nudi)
 }
 
-/// True if `layout` has an entry for `c` on its own.
+/// True if `layout` is known to draw something at `c` on its own.
 pub(super) fn is_glyph_code(layout: Layout, c: char) -> bool {
     table(layout)
         .lookup
         .longest_match(std::iter::once(c))
-        .is_some()
+        .is_some_and(|(entry, _)| !matches!(entry, Entry::None))
 }
 
 struct Table {
@@ -386,6 +386,11 @@ impl Writer {
             Entry::Literal(l) => {
                 self.flush();
                 self.out.push_str(l);
+            }
+            Entry::None => {
+                self.flush();
+                self.report(offset, glyphs);
+                self.out.push_str(glyphs);
             }
             _ if self.open => {
                 if !self.syllable.add(entry) {
@@ -673,7 +678,7 @@ fn is_letter(c: char) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::legacy::{decode_windows_1252, from_unicode, unicode_to_nudi};
+    use crate::legacy::{decode_windows_1252, from_unicode, unicode_to_nudi, windows_1252_char};
 
     fn conv(legacy: &[u8]) -> Conversion {
         nudi_to_unicode(&decode_windows_1252(legacy), &Options::default())
@@ -1301,6 +1306,57 @@ mod tests {
         assert_eq!(shree(&[0x50, 0xDC, 0x26, 0x3E]).text, "ಕ-।");
     }
 
+    #[test]
+    fn both_shree_lipi_layouts_read_the_glyphs_they_share() {
+        for layout in [Layout::ShreeLipi, Layout::ShreeLipi7] {
+            for (codes, text) in [
+                (&[0xF1, 0xDC, 0xFD][..], "ತಜ್ಞ"),
+                (&[0xAF, 0xD0, 0xDC, 0xF8, 0xBF, 0xE1], "ನಿಷ್ಪ್ರಯ"),
+                (&[0xD3, 0xDC, 0xB3, 0x83, 0xCD, 0xDC], "ಸ್ಪೃಶ"),
+                (&[0xC7, 0xE6, 0xBE, 0x84], "ಲ್ಮೈ"),
+                (&[0x5D, 0xE0, 0xAF], "ಶ್ರೀನಿ"),
+                (&[0x51, 0x94, 0xE6], "ಕಿಱೆ"),
+                (&[0xC3, 0xDD, 0xBF, 0xE5, 0x85], "ರಾಯ್"),
+            ] {
+                let c = to_unicode(&decode_windows_1252(codes), layout, &Options::default());
+                assert!(c.is_clean(), "{layout}: {c:?}");
+                assert_eq!(c.text, text, "{layout}");
+            }
+        }
+    }
+
+    #[test]
+    fn shree_lipi_7_moves_4_glyphs() {
+        for (codes, text) in [
+            (&[0x41, 0x98, 0x50, 0xDC][..], "ಅಧಿಕ"),
+            (&[0xB6, 0xDC, 0xC6], "ಫಲ"),
+            (&[0xD3, 0xDC, 0xC7, 0xE6, 0x23, 0xE0, 0x70, 0x85], "ಸಲ್ಫೇಟ್"),
+            (&[0xD4, 0x8C, 0xE0], "ಸ್ತ್ರೀ"),
+        ] {
+            let c = to_unicode(
+                &decode_windows_1252(codes),
+                Layout::ShreeLipi7,
+                &Options::default(),
+            );
+            assert!(c.is_clean(), "{c:?}");
+            assert_eq!(c.text, text);
+        }
+        // No document shows what draws at the codes these glyphs left, 2 of which
+        // Windows-1252 shows as dashes.
+        for code in [0x96, 0x97, 0xB4, 0xF7] {
+            let glyph = windows_1252_char(code);
+            let text = decode_windows_1252(&[0x50, 0xDC, code, 0x50, 0xDC]);
+            let c = to_unicode(&text, Layout::ShreeLipi7, &Options::default());
+            assert_eq!(c.text, format!("ಕ{glyph}ಕ"));
+            assert_eq!(c.unknown.len(), 1, "{c:?}");
+            assert_eq!(syllable_starts(&text, Layout::ShreeLipi7).len(), 3);
+            assert!(!is_glyph_code(Layout::ShreeLipi7, glyph));
+            assert!(is_glyph_code(Layout::ShreeLipi, glyph));
+        }
+        let dash = from_unicode("ಕ–", Layout::ShreeLipi7);
+        assert_eq!(dash.unencodable.len(), 1, "{dash:?}");
+    }
+
     /// Every row of every table reads without an unknown glyph: letters and
     /// literals alone, the rest, and rows typed after a space, after a consonant.
     #[test]
@@ -1308,6 +1364,9 @@ mod tests {
         for layout in Layout::ALL {
             let carrier = super::super::from_unicode("ಪ", layout).text;
             for row in rows(layout) {
+                if matches!(row.entry, Entry::None) {
+                    continue;
+                }
                 let after_space = row.key.starts_with(char::is_whitespace);
                 let alone = matches!(
                     row.entry,

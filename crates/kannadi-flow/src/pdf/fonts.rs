@@ -11,6 +11,7 @@ use kannadi::legacy::{
 use lopdf::{Dictionary, Document, Object};
 
 use super::cmap::CMap;
+use super::truetype;
 use super::widths::Widths;
 use super::{resolve, FontLayout, FontProblem, LIMIT};
 
@@ -120,13 +121,15 @@ impl Fonts {
     }
 
     /// The ToUnicode map of font `index`, read once per document. For a font named
-    /// as legacy, the code [`CMap::restore_af`] finds is read as AF.
+    /// as legacy, the code [`CMap::restore_af`] finds is read as AF, and glyphs the
+    /// map gives at the wrong code are put right by [`trust_font_file`].
     pub fn cmap(&mut self, doc: &Document, dict: &Dictionary, index: usize) -> Option<Rc<CMap>> {
         let key = std::ptr::from_ref(dict) as usize;
         if let Some(cmap) = self.cmaps.get(&key) {
             return cmap.clone();
         }
-        let drawn = if self.fonts[index].named.is_some() {
+        let named = self.fonts[index].is_named_legacy();
+        let drawn = if named {
             self.widths(doc, dict).drawn()
         } else {
             Vec::new()
@@ -138,6 +141,9 @@ impl Fonts {
             let bytes = stream.decompressed_content_with_limit(LIMIT).ok()?;
             let mut cmap = CMap::parse(&bytes);
             cmap.restore_af(&drawn);
+            if named {
+                trust_font_file(&mut cmap, &truetype::legacy_codes(doc, dict));
+            }
             Some(Rc::new(cmap)).filter(|m| !m.is_empty())
         })();
         self.cmaps.insert(key, cmap.clone());
@@ -216,6 +222,40 @@ impl Fonts {
             _ => None,
         })
     }
+}
+
+/// Reads each glyph that `cmap` and the font file's `codes` give at different legacy
+/// codes at the font file's. Word 2010 writes 1 range over a gap in the font's codes:
+/// its maps of SHREE-KAN7-0850 give the 6 glyphs from ನ at AE to ್ಪ at B3 as AC to B1.
+///
+/// Glyphs the map gives as other text are left alone, and so is a map that disagrees
+/// with the font file on half its glyphs or more: that file has a numbering of its own.
+fn trust_font_file(cmap: &mut CMap, codes: &HashMap<u16, Vec<char>>) {
+    let mut agree = 0;
+    let mut wrong = Vec::new();
+    for (glyph, codes) in codes {
+        let glyph = glyph.to_be_bytes();
+        let Some(c) = cmap.get(&glyph).and_then(legacy_code) else {
+            continue;
+        };
+        if codes.contains(&c) {
+            agree += 1;
+        } else {
+            wrong.push((glyph, codes[0]));
+        }
+    }
+    if wrong.len() < agree {
+        for (glyph, code) in wrong {
+            cmap.replace(&glyph, code);
+        }
+    }
+}
+
+/// The legacy code a map gives, if it gives 1 and nothing else.
+fn legacy_code(mapped: &str) -> Option<char> {
+    let mut chars = mapped.chars();
+    let c = chars.next().filter(|_| chars.next().is_none())?;
+    windows_1252_byte(c).map(|_| c)
 }
 
 /// Whether a simple font's encoding has a `Differences` list.

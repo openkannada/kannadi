@@ -4,6 +4,9 @@
 //! columns: the glyph codes (hex, as Windows-1252 bytes), the kind, the Kannada
 //! value, and optionally a preference. Lines starting with `#` are comments.
 //!
+//! A newer version of a layout has a table of only the rows that differ, read over the
+//! older version's table (see [`older`]).
+//!
 //! Kinds:
 //!
 //! - `letter`: starts a syllable; the value is a letter, optionally with a vowel
@@ -24,6 +27,8 @@
 //! - `nukta`: the nukta, written after the syllable's first letter.
 //! - `ignore`: a spacing glyph with no text.
 //! - `literal`: punctuation, digits and spaces drawn as themselves.
+//! - `none`: a code whose glyph no document shows, always reported as unknown. It takes
+//!   the older version's meaning away.
 //!
 //! Preferences, for Unicode to legacy text; otherwise the first glyph with a
 //! value is written:
@@ -34,6 +39,7 @@
 //! - `read`: a way of typing that is read but never written, such as a sign
 //!   typed after a space.
 
+use std::collections::HashSet;
 use std::sync::OnceLock;
 
 use crate::chars::{class, Class, VIRAMA};
@@ -55,6 +61,8 @@ pub(super) enum Entry {
     Nukta,
     Ignore,
     Literal(String),
+    /// Nothing known: reported as unknown.
+    None,
 }
 
 /// When the encoder prefers a glyph over others with the same meaning.
@@ -84,6 +92,7 @@ pub(super) fn file_name(layout: Layout) -> &'static str {
         Layout::Nudi => "nudi.tsv",
         Layout::Akruti => "akruti.tsv",
         Layout::ShreeLipi => "shree-lipi.tsv",
+        Layout::ShreeLipi7 => "shree-lipi-7.tsv",
         Layout::NudiB => "nudi-b.tsv",
         Layout::KanEng => "kan-eng.tsv",
     }
@@ -94,6 +103,7 @@ fn contents(layout: Layout) -> &'static str {
         Layout::Nudi => include_str!("../../data/nudi.tsv"),
         Layout::Akruti => include_str!("../../data/akruti.tsv"),
         Layout::ShreeLipi => include_str!("../../data/shree-lipi.tsv"),
+        Layout::ShreeLipi7 => include_str!("../../data/shree-lipi-7.tsv"),
         Layout::NudiB => include_str!("../../data/nudi-b.tsv"),
         Layout::KanEng => include_str!("../../data/kan-eng.tsv"),
     }
@@ -143,9 +153,27 @@ pub(super) fn subscripts(layout: Layout) -> &'static [char] {
     &all[layout as usize]
 }
 
-/// The rows of a layout's table in table order.
+/// The layout that `layout` is a newer version of, whose rows it shares.
+fn older(layout: Layout) -> Option<Layout> {
+    match layout {
+        Layout::ShreeLipi7 => Some(Layout::ShreeLipi),
+        _ => None,
+    }
+}
+
+/// The rows of a layout's table in table order, then those it shares with an older
+/// version.
 pub(super) fn rows(layout: Layout) -> Vec<Row> {
-    parse(contents(layout), file_name(layout))
+    let mut rows = parse(contents(layout), file_name(layout));
+    if let Some(older) = older(layout) {
+        let changed: HashSet<String> = rows.iter().map(|r| r.key.clone()).collect();
+        rows.extend(
+            self::rows(older)
+                .into_iter()
+                .filter(|r| !changed.contains(&r.key)),
+        );
+    }
+    rows
 }
 
 fn parse(source: &str, file: &str) -> Vec<Row> {
@@ -181,6 +209,7 @@ fn parse(source: &str, file: &str) -> Vec<Row> {
             "nukta" => Entry::Nukta,
             "ignore" => Entry::Ignore,
             "literal" => Entry::Literal(value.to_string()),
+            "none" => Entry::None,
             other => panic!("{file}: unknown kind {other:?}"),
         };
         let after_space = key.chars().count() > 1 && key.starts_with(char::is_whitespace);

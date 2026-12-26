@@ -28,7 +28,7 @@ The tables in `crates/kannadi/data/` record which glyph code each legacy font us
 
 No code or table was copied from other converters. In particular, nothing from ascii2unicode (GPL-3.0) is included.
 
-The Shree-Lipi test lines in `crates/kannadi/tests/fixtures/shree-lipi.tsv` were written for kannadi and encoded with its own table.
+The Shree-Lipi test lines in `crates/kannadi/tests/fixtures/shree-lipi.tsv` and `shree-lipi-7.tsv` were written for kannadi and encoded with its own tables.
 
 ## Removal requests
 

@@ -56,6 +56,7 @@ export const LAYOUT_NAMES = {
   "kan-eng": "Kan-Eng",
   akruti: "Akruti",
   "shree-lipi": "Shree-Lipi",
+  "shree-lipi-7": "Shree-Lipi 7",
 };
 
 /**

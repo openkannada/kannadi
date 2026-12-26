@@ -15,6 +15,8 @@ use super::Layout;
 /// - [`Layout::ShreeLipi`]: Shree-Kan-0850, also with a style word such as Bold
 ///   after it. Other Shree-Kan numbers were not checked; [`is_legacy_font`] still
 ///   knows them.
+/// - [`Layout::ShreeLipi7`]: SHREE-KAN7-0850 and SHREE-KAN7-Shreenidhi-0850, the
+///   Shree-Lipi 7 fonts of the Karnataka school board's papers.
 /// - [`Layout::NudiB`]: Nudi B-Akshara (NudiB-Akshar), the bilingual Nudi font.
 /// - [`Layout::KanEng`]: the Kan-Eng fonts (Kan-EngPraja, Kan-EngDeepa,
 ///   Kan-EngKarn, Kan-EngVani, Kan-EngUsha), which share 1 layout.
@@ -45,11 +47,13 @@ pub fn font_layout(name: &str) -> Option<Layout> {
     if key.starts_with("akrutikndpadma") {
         return Some(Layout::Akruti);
     }
-    if key
-        .strip_prefix("shreekan0850")
-        .is_some_and(|rest| !rest.starts_with(|c: char| c.is_ascii_digit()))
-    {
-        return Some(Layout::ShreeLipi);
+    for (font, layout) in SHREE_LIPI_FONTS {
+        if key
+            .strip_prefix(font)
+            .is_some_and(|rest| !rest.starts_with(|c: char| c.is_ascii_digit()))
+        {
+            return Some(layout);
+        }
     }
     let rest = key.strip_prefix("nudi")?;
     let numbered = rest.len() >= 3 && rest[..2].bytes().all(|b| b.is_ascii_digit());
@@ -103,6 +107,13 @@ fn key(name: &str) -> String {
         .collect::<String>()
         .to_ascii_lowercase()
 }
+
+/// The Shree-Lipi fonts whose glyphs were checked, as [`key`] gives their names.
+const SHREE_LIPI_FONTS: [(&str, Layout); 3] = [
+    ("shreekan0850", Layout::ShreeLipi),
+    ("shreekan70850", Layout::ShreeLipi7),
+    ("shreekan7shreenidhi0850", Layout::ShreeLipi7),
+];
 
 /// Baraha also made BRH fonts for these scripts, in other layouts.
 const BRH_OTHER_SCRIPTS: [&str; 10] = [
@@ -203,6 +214,21 @@ mod tests {
     fn shree_kan_0850_fonts() {
         for f in ["Shree-Kan-0850", "SHREE-KAN-0850", "Shree Kan 0850 Bold"] {
             assert_eq!(font_layout(f), Some(Layout::ShreeLipi), "{f}");
+        }
+    }
+
+    #[test]
+    fn shree_lipi_7_fonts() {
+        for f in [
+            "SHREE-KAN7-0850",
+            "SHREE-KAN7-0850 Bold",
+            "SHREE-KAN7-Shreenidhi-0850",
+        ] {
+            assert_eq!(font_layout(f), Some(Layout::ShreeLipi7), "{f}");
+        }
+        for f in ["SHREE-KAN7-0851", "SHREE-KAN7-Shreenidhi-0851"] {
+            assert!(is_legacy_font(f), "{f}");
+            assert_eq!(font_layout(f), None, "{f}");
         }
     }
 

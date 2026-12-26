@@ -2,7 +2,7 @@
 
 Status: checked on 17 November 2026.
 
-kannadi converts 5 legacy layouts: Nudi (with Baraha's ANSI fonts), Nudi B-Akshara, Kan-Eng, Akruti and Shree-Lipi. This page lists the other layouts found in public documents, what is known about each, and what a table needs.
+kannadi converts 6 legacy layouts: Nudi (with Baraha's ANSI fonts), Nudi B-Akshara, Kan-Eng, Akruti, Shree-Lipi and Shree-Lipi 7. This page lists the other layouts found in public documents, what is known about each, and what a table needs.
 
 ## What a table needs
 
@@ -26,7 +26,7 @@ The board's archive holds about 440 model-answer PDFs, and model answers for the
 
 Kannada newspapers set their web pages in legacy fonts from 1999 to about 2009 and served the fonts to readers. On 17 November 2026 I searched the Internet Archive for 4 of these fonts, used by 3 newspapers, and found 4 more on the same sites. Every page, font file and font page found is in [newspaper-fonts.tsv](newspaper-fonts.tsv), with its capture date and archive URL. No font file was downloaded.
 
-To work out each font's code page, I read the Kannada text on the saved pages with each of the 5 tables. A font whose text reads with no unknown glyphs and no malformed syllables uses that table's code page.
+To work out each font's code page, I read the Kannada text on the saved pages with each of the 5 tables there were in November 2026, before Shree-Lipi 7. A font whose text reads with no unknown glyphs and no malformed syllables uses that table's code page.
 
 | Font | Newspaper and years | Text read | Code page | Font served with the pages |
 |---|---|---|---|---|

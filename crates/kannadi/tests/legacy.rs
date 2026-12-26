@@ -1,13 +1,18 @@
 use kannadi::legacy::{decode_windows_1252, from_unicode, to_unicode, Layout, Options};
 
 /// The golden fixture of each layout, with the fewest rows it must have.
-const FIXTURES: [(Layout, &str, usize); 5] = [
+const FIXTURES: [(Layout, &str, usize); 6] = [
     (Layout::Nudi, include_str!("fixtures/nudi.tsv"), 10),
     (Layout::Akruti, include_str!("fixtures/akruti.tsv"), 100),
     (
         Layout::ShreeLipi,
         include_str!("fixtures/shree-lipi.tsv"),
         100,
+    ),
+    (
+        Layout::ShreeLipi7,
+        include_str!("fixtures/shree-lipi-7.tsv"),
+        40,
     ),
     (Layout::NudiB, include_str!("fixtures/nudi-b.tsv"), 100),
     (Layout::KanEng, include_str!("fixtures/kan-eng.tsv"), 100),
@@ -100,6 +105,37 @@ fn most_shree_lipi_words_encode_as_typed() {
     let (same, total) = typed_back(Layout::ShreeLipi);
     assert!(total >= 700, "{total}");
     assert!(same * 100 >= total * 95, "{same} of {total}");
+}
+
+/// Text typed in the 2000 font reads the same in Shree-Lipi 7, but for the 4 glyphs
+/// that moved.
+#[test]
+fn shree_lipi_7_shares_the_older_layout() {
+    let fixture = include_str!("fixtures/shree-lipi.tsv");
+    let moved = decode_windows_1252(&[0x96, 0x97, 0xB4, 0xB6, 0xF7]);
+    let mut count = 0;
+    for (legacy, _, _) in rows(fixture) {
+        for word in legacy
+            .split(' ')
+            .filter(|w| !w.contains(|c| moved.contains(c)))
+        {
+            let read = |layout| to_unicode(word, layout, &Options::default()).text;
+            assert_eq!(read(Layout::ShreeLipi7), read(Layout::ShreeLipi), "{word}");
+            count += 1;
+        }
+    }
+    assert!(count >= 600, "{count} words");
+}
+
+/// Shree-Lipi draws letters at 5D and 84, which Windows-1252 shows as ] and „.
+#[test]
+fn punctuation_a_layout_draws_as_letters_is_not_written() {
+    for layout in [Layout::ShreeLipi, Layout::ShreeLipi7] {
+        for text in ["ಕ]", "ಕ„"] {
+            let e = from_unicode(text, layout);
+            assert_eq!(e.unencodable.len(), 1, "{layout} {e:?}");
+        }
+    }
 }
 
 #[test]

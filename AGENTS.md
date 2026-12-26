@@ -60,6 +60,7 @@ crates/kannadi/
   data/nudi.tsv       the Nudi and Baraha ANSI glyph table, as data
   data/akruti.tsv     the Akruti glyph table
   data/shree-lipi.tsv the Shree-Lipi glyph table
+  data/shree-lipi-7.tsv  the glyphs Shree-Lipi 7 moved, read over shree-lipi.tsv
   data/nudi-b.tsv     the Nudi B-Akshara glyph table
   data/kan-eng.tsv    the Kan-Eng glyph table
   tests/              golden fixtures, property tests, differential test
@@ -87,7 +88,8 @@ crates/kannadi-flow/  DOC, RTF and PDF files read for their text, for the CLI an
                       (the `test-files` feature)
   src/rtf.rs          RTF: tokenizer, groups, font table, destinations
   src/pdf/            PDF (the `pdf` feature, with lopdf): a page reader, font
-                      judging, widths, ToUnicode maps and Differences lists;
+                      judging, widths, ToUnicode maps and Differences lists,
+                      embedded TrueType character tables (ttf-parser);
                       lines of parts, and where paragraphs start
 crates/kannadi-typing/  typing Kannada in English letters: ranked words, learning from picks
   src/units.rs        Kannada words as sound units (the inherent a is a unit)

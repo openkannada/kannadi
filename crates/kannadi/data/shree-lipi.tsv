@@ -16,9 +16,13 @@
 # malformed syllable was read against the same text rendered in the font.
 # docs/shree-lipi.md has the method and results.
 #
+# 5D (ಶ್ರಿ), 83 and 84 (ೃ and ೖ after a subscript), 94 (ಱ), F8 (್ಪ್ರ), FD (ಜ್ಞ) and
+# BF E5 (ಯ್) were read in SSLC papers of the state school board, set in Shree-Lipi 7,
+# which draws the same glyphs there. docs/shree-lipi.md lists the papers.
+#
 # Codes the font has but no page used are left out, and are reported as unknown,
 # except those at ASCII punctuation codes, which pass through as punctuation: 23 (ಓಂ),
-# 5D, 5F, 60 and 7D draw Kannada glyphs no page used.
+# 5F, 60 and 7D draw Kannada glyphs no page used.
 # Vowels
 41	letter	ಅ
 42	letter	ಆ
@@ -65,6 +69,9 @@ D6	base	ಹ
 D9	base	ಳ
 FB	base	ಕ್ಷ	read
 FE	base	ಜ್ಞ	read
+FD	letter	ಜ್ಞ	read
+5D	letter	ಶ್ರಿ	read
+94	base	ಱ
 FC	letter	ಕ್ಷಿ	read
 # Consonants drawn without the head stroke
 53	letter	ಖ
@@ -120,6 +127,7 @@ C0 E1	letter	ಯಿ
 C1 E1	letter	ಯೆ
 C1 E3	letter	ಯೊ
 C1 E5	base	ಯ
+BF E5	base	ಯ	read
 C3 DC 6B E1	letter	ಝ
 C3 DC 6B DE	letter	ಝಾ
 C3 E6 6B E3	letter	ಝೊ
@@ -141,6 +149,8 @@ E8	sign	ೌ
 85	sign	್
 EF	sign	್
 F9	sign	ೖ	read
+83	sign	ೃ	read
+84	sign	ೖ	read
 # Typists put the wide blank 24 before a subscript or ೖ to move it right, and write
 # ಾ with ೖ for ೈ in names such as ಶಾಂಘೈ, which join with a subscript typed between them.
 24 C2	ottu	ಯ	read
@@ -191,6 +201,7 @@ DB	ottu	ಳ
 A2	ottu	ಕೃ
 F3	ottu	ಟರ
 F7	ottu	ತರ
+F8	ottu	ಪರ	read
 F4	ottu	ತೖ
 F0	ottu	ಕರ
 F5	ottu	ತೃ

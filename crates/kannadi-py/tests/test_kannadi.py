@@ -43,7 +43,7 @@ def test_reprs_read_as_python():
 @pytest.mark.parametrize("text", ["ಕನ್ನಡ 😀 ಕ", "ಕ಼ೢ", "ಕ್\u200dಷೢ", "ಱ಼ೣ", "ಞ಼ುೲ"])
 def test_unencodable_characters_are_reported_at_python_indices(text):
     # The library reports joiners and nuktas at the end of their akshara, so offsets can go backwards.
-    for layout in ["nudi", "akruti", "shree-lipi", "nudi-b", "kan-eng"]:
+    for layout in ["nudi", "akruti", "shree-lipi", "shree-lipi-7", "nudi-b", "kan-eng"]:
         e = kannadi.from_unicode(text, layout)
         assert e.unencodable or e.malformed
         for at, ch in e.unencodable:

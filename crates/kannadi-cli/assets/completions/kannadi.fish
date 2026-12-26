@@ -37,6 +37,7 @@ complete -c kannadi -n "__fish_kannadi_using_subcommand to-unicode" -s o -l out 
 complete -c kannadi -n "__fish_kannadi_using_subcommand to-unicode" -l layout -d 'Layout of text files, and of fonts added with --legacy-font that name none. nudi covers the Nudi and Baraha ANSI fonts' -r -f -a "nudi\t''
 akruti\t''
 shree-lipi\t''
+shree-lipi-7\t''
 nudi-b\t''
 kan-eng\t''"
 complete -c kannadi -n "__fish_kannadi_using_subcommand to-unicode" -l font -d 'Font to set converted text in, in HTML and DOCX files' -r

@@ -119,7 +119,7 @@ pub fn nudi_to_unicode(text: &str, options: &NudiOptions) -> Conversion {
 }
 
 /// Converts text typed in a legacy font with the layout named `layout`, such as
-/// `"nudi"`, `"nudi-b"`, `"kan-eng"`, `"akruti"` or `"shree-lipi"`, to Unicode Kannada. See [`legacy::to_unicode`].
+/// `"nudi"`, `"nudi-b"`, `"kan-eng"`, `"akruti"`, `"shree-lipi"` or `"shree-lipi-7"`, to Unicode Kannada. See [`legacy::to_unicode`].
 #[wasm_bindgen(js_name = toUnicode)]
 pub fn to_unicode(text: &str, layout: &str, options: &NudiOptions) -> Result<Conversion, JsError> {
     Ok(convert(text, layout.parse()?, options))

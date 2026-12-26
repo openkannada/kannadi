@@ -2,7 +2,7 @@ from typing import Literal
 
 __version__: str
 
-Layout = Literal["nudi", "baraha", "akruti", "shree-lipi", "nudi-b", "kan-eng"]
+Layout = Literal["nudi", "baraha", "akruti", "shree-lipi", "shree-lipi-7", "nudi-b", "kan-eng"]
 Form = Literal["canonical", "legacy", "search"]
 Scheme = Literal["kannada", "iso15919", "iast", "baraha"]
 

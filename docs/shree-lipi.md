@@ -1,11 +1,11 @@
 # Shree-Lipi and Akruti: sources and method
 
-Status: checked on 17 November 2026. Akruti is built: see [akruti.md](akruti.md). Shree-Lipi is built for Shree-Kan-0850: see [The Shree-Lipi table](#the-shree-lipi-table). The rules below say how layout tables are derived. They were settled on 16 and 17 November 2026 and are not legal advice.
+Status: checked on 17 November 2026. Akruti is built: see [akruti.md](akruti.md). Shree-Lipi is built for Shree-Kan-0850: see [The Shree-Lipi table](#the-shree-lipi-table). Shree-Lipi 7 was added on 26 December 2026: see [Shree-Lipi 7](#shree-lipi-7). The rules below say how layout tables are derived. They were settled on 16 and 17 November 2026 and are not legal advice.
 
 ## Summary
 
 - Shree-Lipi (Modular Infotech; fonts named `Shree-Kan-0850` and similar) is a widely used Kannada layout besides Nudi and Baraha. No public code page for it was found.
-- No PDF with a real Shree-Lipi font name was found among the Karnataka sources checked, including the 98 archived Kannada Acts on `dpal.kar.nic.in` (Akruti, Nudi and BRH fonts only). The Udayavani newspaper's web pages of 2003 and 2004 set their text in `Shree-Kan-0850` and served the font to readers. The Shree-Lipi table was derived from that font and checked on those pages. See [Searching for Shree-Lipi sources](#searching-for-shree-lipi-sources).
+- In November 2026, no PDF with a real Shree-Lipi font name was found among the Karnataka sources checked, including the 98 archived Kannada Acts on `dpal.kar.nic.in` (Akruti, Nudi and BRH fonts only). The Udayavani newspaper's web pages of 2003 and 2004 set their text in `Shree-Kan-0850` and served the font to readers. The Shree-Lipi table was derived from that font and checked on those pages. See [Searching for Shree-Lipi sources](#searching-for-shree-lipi-sources).
 - Akruti (`AkrutiKndPadma`) appears with its real font name in public Karnataka PDFs. It is a separate layout from Nudi and needs its own table. Its sources are confirmed, so it can start before Shree-Lipi.
 - Asking Modular Infotech to publish the Shree-Lipi code page under an open license would avoid derivation. That is still an open decision; see [Open decisions](#open-decisions).
 
@@ -88,7 +88,7 @@ The font is Shree-Kan-0850 version 1.0 of 18 March 2000, as the Udayavani newspa
 3. List the words each code appears in, and settle each code from the words: ಘೋಷಿತ shows that 4E is ಘ with ೆ, ಹರಿಣಾಕ್ಷಿ that FC is ಕ್ಷಿ.
 4. Convert all the text, and read every unknown glyph and malformed syllable against the same codes rendered in the font.
 
-Codes the font has but no page used are left out, and are reported as unknown if they appear. The exceptions are codes ASCII uses for punctuation, which pass through: 23 (ಓಂ), 5D, 5F, 60 and 7D draw Kannada glyphs no page used.
+Codes the font has but no page used are left out, and are reported as unknown if they appear. The exceptions are codes ASCII uses for punctuation, which pass through: 23 (ಓಂ), 5F, 60 and 7D draw Kannada glyphs no page used. 5D (ಶ್ರಿ), 83 and 84 (narrow ೃ and ೖ after a subscript), 94 (ಱ), F8 (್ಪ್ರ), FD (ಜ್ಞ) and BF E5 (ಯ್) were added in December 2026 from papers in Shree-Lipi 7, whose glyphs at those codes the 2000 font shares. The results below are from before that. 49 of the newspaper pages converted again with the new codes gave the same text.
 
 ### Results
 
@@ -108,11 +108,51 @@ The fixture is [shree-lipi.tsv](../crates/kannadi/tests/fixtures/shree-lipi.tsv)
 
 ### Limits
 
-- No public PDF with a named Shree-Lipi font was found, so PDF reading rests on a test PDF made for it.
+- No public PDF with Shree-Kan-0850 was found, so PDF reading in this layout rests on a test PDF made for it. Shree-Lipi 7 has public PDFs, described below.
 - Signs no page used on ಮ, ಯ and ಝ, such as ೌ, are written from the table's parts; no typist's form was seen for them.
-- Only Shree-Kan-0850 was checked. Other Shree-Kan fonts may share the layout, but they are left out until a document confirms it.
+- Of the 2000 fonts, only Shree-Kan-0850 was checked. Other Shree-Kan fonts may share the layout, but they are left out until a document confirms it.
 - Udayavani's story pages name Shree-Kan-0850 only in some `<font face>` tags. The story text takes its font from an external style sheet, which the `kannadi` tool does not fetch, so that text is left as it is. Save it as a text file and use `--layout shree-lipi`.
 - Typists stored some clusters in more than 1 way, such as ್ಟ್ರ as 1 glyph or 2, and ನ್ನ as a half form or a subscript. Both read the same; the encoder writes 1 of them.
+
+## Shree-Lipi 7
+
+`Layout::ShreeLipi7` converts text in SHREE-KAN7-0850 and SHREE-KAN7-Shreenidhi-0850, which the Karnataka School Examination and Assessment Board uses for its SSLC question papers, model papers and key answers. Its table, [shree-lipi-7.tsv](../crates/kannadi/data/shree-lipi-7.tsv), holds the rows that changed since the 2000 font, and the other rows come from the Shree-Lipi table.
+
+| Glyph | Code in 2000 | Code in Shree-Lipi 7 | What the new code drew in 2000 |
+|---|---|---|---|
+| ಧಿ | 97 | 98 | ಽ |
+| ಫ | B4 | B6 | en dash |
+| ್ಫ | 96 | 23 | ಓಂ |
+| ್ತ್ರ | F7 | 8C | Not in the table |
+
+98 is a different letter in each, so 1 table cannot read both.
+
+### Source and method
+
+The 8 key answers of the 2022 SSLC examination in the board's archive, such as the [First Language Kannada key](https://web.archive.org/web/20230412012158/https://kseab.karnataka.gov.in/storage/pdf-files/SSLC_2022_MAIN_EXAM_KEY_ANS_01K_A.pdf), embed subsets of both fonts. All 147 codes they use were rendered beside the same codes of the 2000 font, and the glyphs that differ were read in the words that use them.
+
+### Wrong maps from Word 2010
+
+Word 2010 embeds each of these fonts twice: once with Windows-1252 codes, and once with glyph numbers and a ToUnicode map. In the regular weight, the map gives 6 glyphs a code 2 too low, from ನ (AE, given as AC) to ್ಪ (B3, given as B1), because it writes 1 range over a gap in the font's codes. Read through the map, ನ and ಪ come out as other letters. The character table in the embedded font file has the right codes, and the reader takes a glyph's code from there when the 2 disagree. It keeps the map when they disagree on half the glyphs or more, since such a font file has a numbering of its own.
+
+### Results
+
+| Papers | Before | After |
+|---|---|---|
+| 8 key answers, 2022 | No Kannada read | 65,789 Kannada characters, 0 unknown glyphs, 1 malformed syllable |
+| 14 more: 4 question papers of 2022, 7 model papers of 2023-24 and 3 key answers of 2021 | No Kannada read | 56,963 Kannada characters, 18 unknown glyphs, 2 malformed syllables |
+
+The second group was converted after the table was made, and added 3 rows that both fonts share: 5D, 94 and BF E5. Its papers of 2021 also have 4 fonts of KN-Nandi text, another layout, which are reported and left out.
+
+The unknown glyph is ◊, where 3 key answers of 2021 draw ಧಿ. Their maps give U+25CA for it and the embedded font does not say which code it had. The malformed syllables are scraps of lines that Word saved as pictures.
+
+The fixture is [shree-lipi-7.tsv](../crates/kannadi/tests/fixtures/shree-lipi-7.tsv), 40 lines written for kannadi. No reuse terms were found for the board's papers, so none of their text is kept.
+
+### Limits
+
+- **Text saved as pictures.** Word stored some phrases of these PDFs as pictures, which have no text to read and leave gaps in the output. By width they are about a third to a half of each 2022 question paper checked, 4% to 22% of the 2022 key answers and 1% to 6% of the 2023-24 model papers. They need OCR.
+- Codes no paper used are read as in the 2000 font, except the 4 codes the moved glyphs left (96, 97, B4 and F7), which are reported as unknown.
+- Text with no font name, such as pasted text in the editor, is told from the 2000 font by the moved glyphs. A text that uses none of them reads the same in both. If its only moved glyph is ್ಫ at the end of a word, as in ಅಲ್ಫ, it is taken for the 2000 font and reads as ಅಲ#.
 
 ## How a table is derived
 

@@ -9,6 +9,7 @@ Golden fixtures for the legacy converter and for transliteration. Each legacy fi
 | `nudi-b.tsv` | 192 | 13th Karnataka Legislative Assembly member pages, Karnataka budget papers, 2016 Assembly debates and a 2021 district notice | Excerpt, see below |
 | `kan-eng.tsv` | 123 | Karnataka budget papers, 2002 to 2011 | Excerpt, see below |
 | `shree-lipi.tsv` | 140 | Written for kannadi and encoded with its Shree-Lipi table | MIT OR Apache-2.0 |
+| `shree-lipi-7.tsv` | 40 | Written for kannadi and encoded with its Shree-Lipi 7 table | MIT OR Apache-2.0 |
 | `transliteration.tsv` | 38 | Written for kannadi | MIT OR Apache-2.0 |
 
 ## Government excerpts
@@ -21,4 +22,4 @@ To ask for an excerpt to be removed, write to hello@openkannada.org or open an i
 
 ## Writing new lines
 
-Do not add newspaper or other commercial text. For a layout with no public government documents, write the lines yourself, encode them with the layout's table, and retype words by hand where the test needs a typing habit the encoder does not write. `shree-lipi.tsv` was made this way.
+Do not add newspaper or other commercial text. For a layout with no public government documents, write the lines yourself, encode them with the layout's table, and retype words by hand where the test needs a typing habit the encoder does not write. `shree-lipi.tsv` and `shree-lipi-7.tsv` were made this way.

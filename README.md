@@ -57,6 +57,7 @@ Each unknown glyph and malformed syllable is kept in the text and listed in the 
 | Kan-Eng | Kan-EngPraja, Kan-EngDeepa and the other Kan-Eng fonts | library, command line, editor | library |
 | Akruti | AkrutiKndPadma and its weights; LangscapeKndPadmini, LLPad and SKPadmini with `--legacy-font` | library, command line, editor | library |
 | Shree-Lipi | Shree-Kan-0850 | library, command line, editor | library |
+| Shree-Lipi 7 | SHREE-KAN7-0850 and SHREE-KAN7-Shreenidhi-0850, in state school exam papers | library, command line, editor | library |
 
 PDF, DOC and RTF files convert to Unicode text. [docs/other-layouts.md](https://github.com/openkannada/kannadi/blob/main/docs/other-layouts.md) lists the fonts that need more public documents before they get a table.
 
