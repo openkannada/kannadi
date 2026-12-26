@@ -6,7 +6,7 @@ use super::Layout;
 /// this crate has no table for. Case, spaces, quotes and punctuation in the name
 /// are ignored.
 ///
-/// - [`Layout::Nudi`]: the ANSI Nudi fonts up to version 5 (Nudi 01 e to Nudi 28 k,
+/// - [`Layout::Nudi`]: the ANSI Nudi fonts (Nudi 01 e to Nudi 28 k,
 ///   Nudi web, Nudi vedic, Nudi kvk, Nudi Akshar, Nudi Akshara) and Baraha's BRH
 ///   fonts for Kannada. The PostScript names some of them carry in PDF files, such
 ///   as Nudi-02 and K-vanjre-10, are known too. The Unicode

@@ -32,7 +32,7 @@ Run `cargo run --example demo` to see each feature on 1 sentence.
 
 ## Legacy fonts
 
-Nudi (up to version 5) and Baraha's ANSI fonts store glyph codes in place of letters, so the text reads as `PÀ£ÀßqÀ` outside the font. `legacy::nudi_to_unicode` converts it:
+The ANSI fonts of Nudi and Baraha store glyph codes in place of letters, so the text reads as `PÀ£ÀßqÀ` outside the font. `legacy::nudi_to_unicode` converts it:
 
 ```rust
 use kannadi::legacy::{nudi_to_unicode, Options};

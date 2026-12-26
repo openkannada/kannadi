@@ -52,7 +52,7 @@ Each unknown glyph and malformed syllable is kept in the text and listed in the 
 
 | Layout | Fonts | To Unicode | From Unicode |
 |---|---|---|---|
-| Nudi | The fonts of Nudi 1.0 to 5.0 (Nudi 01 e to Nudi 28 k, Nudi Akshara, web, vedic and kvk), Baraha's BRH fonts | library, command line, editor | library, command line, editor |
+| Nudi | The older Nudi fonts (Nudi 01 e to Nudi 28 k, Nudi Akshara, web, vedic and kvk), Baraha's BRH fonts | library, command line, editor | library, command line, editor |
 | Nudi B-Akshara | NudiB-Akshar, in budget and Assembly papers | library, command line, editor | library |
 | Kan-Eng | Kan-EngPraja, Kan-EngDeepa and the other Kan-Eng fonts | library, command line, editor | library |
 | Akruti | AkrutiKndPadma and its weights; LangscapeKndPadmini, LLPad and SKPadmini with `--legacy-font` | library, command line, editor | library |
