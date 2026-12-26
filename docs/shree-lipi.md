@@ -108,7 +108,7 @@ The fixture is [shree-lipi.tsv](../crates/kannadi/tests/fixtures/shree-lipi.tsv)
 
 ### Limits
 
-- No public PDF with Shree-Kan-0850 was found, so PDF reading in this layout rests on a test PDF made for it. Shree-Lipi 7 has public PDFs, described below.
+- PDF reading in this layout is tested on a PDF made for it. In December 2026, government PDFs that name Shree-Kan-0850 were found. None is quoted here, since they include voter lists with personal details.
 - Signs no page used on ಮ, ಯ and ಝ, such as ೌ, are written from the table's parts; no typist's form was seen for them.
 - Of the 2000 fonts, only Shree-Kan-0850 was checked. Other Shree-Kan fonts may share the layout, but they are left out until a document confirms it.
 - Udayavani's story pages name Shree-Kan-0850 only in some `<font face>` tags. The story text takes its font from an external style sheet, which the `kannadi` tool does not fetch, so that text is left as it is. Save it as a text file and use `--layout shree-lipi`.
@@ -151,8 +151,9 @@ The fixture is [shree-lipi-7.tsv](../crates/kannadi/tests/fixtures/shree-lipi-7.
 ### Limits
 
 - **Text saved as pictures.** Word stored some phrases of these PDFs as pictures, which have no text to read and leave gaps in the output. By width they are about a third to a half of each 2022 question paper checked, 4% to 22% of the 2022 key answers and 1% to 6% of the 2023-24 model papers. They need OCR.
+- **Headings with no word spaces.** Word drew each word of some headings in a text object of its own with no space character, so the words run together, as in ಶಾಲಾಅಭ್ಯರ್ಥಿ. This is the limit on separate text objects in [pdf.md](pdf.md#what-does-not-work).
 - Codes no paper used are read as in the 2000 font, except the 4 codes the moved glyphs left (96, 97, B4 and F7), which are reported as unknown.
-- Text with no font name, such as pasted text in the editor, is told from the 2000 font by the moved glyphs. A text that uses none of them reads the same in both. If its only moved glyph is ್ಫ at the end of a word, as in ಅಲ್ಫ, it is taken for the 2000 font and reads as ಅಲ#.
+- Text with no font name, such as pasted text in the editor, is told from the 2000 font by the moved glyphs. A text that uses none of them reads the same in both. A single word that reads equally well in another layout is given to that one, as Shree-Lipi 7 comes last in `Layout::ALL`. If its only moved glyph is ್ಫ at the end of a word, as in ಅಲ್ಫ, it is taken for the 2000 font and reads as ಅಲ#.
 
 ## How a table is derived
 
