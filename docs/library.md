@@ -32,7 +32,7 @@ Run `cargo run --example demo` to see each feature on 1 sentence.
 
 ## Legacy fonts
 
-Nudi (up to version 5) and Baraha's ANSI fonts store glyph codes in place of letters, so the text reads as `PÀ£ÀßqÀ` outside the font. `legacy::nudi_to_unicode` converts it:
+The ANSI fonts of Nudi and Baraha store glyph codes in place of letters, so the text reads as `PÀ£ÀßqÀ` outside the font. `legacy::nudi_to_unicode` converts it:
 
 ```rust
 use kannadi::legacy::{nudi_to_unicode, Options};
@@ -76,7 +76,7 @@ assert!(encoded.is_clean());
 
 - **Storage order.** Each akshara is written the way typists stored it: the consonant shape, the vowel sign, the subscripts, ೃ and the length marks ೕ and ೖ, the arkavattu, then ಂ or ಃ. Where the layout has 2 glyphs for 1 sign, such as the ು of ವು or a second subscript ರ, the table marks which one the font uses there. On 9,047 words from 35 Karnataka government pages from 2002, 9,029 encode to the exact bytes that were typed. The rest differ in typing habits: a zero for ಂ, an extra spacing glyph, or ರ್ typed as its own syllable.
 - **Round trip.** For well-formed Kannada, converting to Nudi and back gives the same text. A property test checks this.
-- **Unencodable characters.** Characters the layout has no glyph for, such as ಌ, ೄ, ೝ, the nukta, Latin letters and spaces with no Windows-1252 byte, are kept in the output and listed in `unencodable` with their byte offsets. ZWNJ and ZWJ are written only where a legacy page draws them: virama + ZWNJ before a consonant the layout has a subscript glyph for becomes a visible virama and the full consonant, and ರ + ZWJ + virama becomes ರ and the subscript. Other joiners are listed in `unencodable`. Aksharas that are not well formed, such as 2 vowel signs on 1 consonant, are listed in `malformed`. Kannada digits are written as ASCII digits; set the text in a `k` font to show Kannada digits.
+- **Unencodable characters.** Characters the layout has no glyph for, such as ಌ, ೄ, ೝ, the nukta, Latin letters and spaces with no Windows-1252 byte, are kept in the output and listed in `unencodable` with their byte offsets. ZWNJ and ZWJ are written only where a legacy page draws them: virama + ZWNJ before a consonant the layout has a subscript glyph for becomes a visible virama and the full consonant, and ರ + ZWJ + virama becomes ರ and the subscript. A virama + ZWJ before a consonant, as Nudi 6 writes ಯೂನಿಕೋಡ್‍ಗೆ, is written as fonts draw it: like ZWNJ, or after ರ, like ರ + ZWJ + virama. A joiner after a virama that no consonant follows, as in ಆಫ್‌, changes nothing and is left out. Other joiners are listed in `unencodable`. Aksharas that are not well formed, such as 2 vowel signs on 1 consonant, are listed in `malformed`. Kannada digits are written as ASCII digits; set the text in a `k` font to show Kannada digits.
 
 ## Segmentation
 

@@ -11,9 +11,9 @@ mod tokens;
 use std::ops::Range;
 
 use anyhow::Result;
-use kannadi::legacy::{decode_windows_1252, Layout};
+use kannadi::legacy::{decode_windows_1252, draws_kannada_digits};
 
-use crate::convert::{convert, kannada_runs, Direction, Issue, Settings};
+use crate::convert::{convert, nudi_runs, Direction, Issue, Settings};
 use crate::edits::apply;
 use crate::fonts::first_family;
 use crate::report::{Report, Row};
@@ -114,8 +114,8 @@ const CLOSES_P: [&str; 25] = [
 
 struct Open {
     name: String,
-    /// The layout of text in the element, if it is set in a legacy font.
-    layout: Option<Layout>,
+    /// The font of text in the element, empty when none is set.
+    font: String,
 }
 
 struct Walker<'s> {
@@ -186,11 +186,10 @@ impl Walker<'_> {
             .and_then(css::font_family)
             .or_else(|| self.rules.family(&tag.name, &classes).map(str::to_string))
             .or(face.clone());
-        let inherited = self.stack.last().and_then(|o| o.layout);
-        let layout = match family.as_deref().map(css::Family::of) {
-            Some(css::Family::Named(f)) => self.settings.fonts.layout(first_family(f)),
-            Some(css::Family::Initial) => None,
-            Some(css::Family::Inherit) | None => inherited,
+        let font = match family.as_deref().map(css::Family::of) {
+            Some(css::Family::Named(f)) => first_family(f).to_string(),
+            Some(css::Family::Initial) => String::new(),
+            Some(css::Family::Inherit) | None => self.font(),
         };
 
         let mut edits: Vec<(Range<usize>, String)> = Vec::new();
@@ -224,7 +223,7 @@ impl Walker<'_> {
         if !VOID.contains(&tag.name.as_str()) {
             self.stack.push(Open {
                 name: tag.name.clone(),
-                layout,
+                font,
             });
         }
     }
@@ -254,32 +253,34 @@ impl Walker<'_> {
     }
 
     fn text(&mut self, source: &str) {
-        let layout = self.stack.last().and_then(|o| o.layout);
-        match (self.settings.direction, layout) {
-            (Direction::ToUnicode(_), Some(layout)) => {
+        let font = self.font();
+        match (self.settings.direction, self.settings.fonts.layout(&font)) {
+            (direction @ Direction::ToUnicode(_), Some(layout)) => {
                 let decoded = entities::decode(source);
-                let converted = convert(&decoded.text, layout, self.settings);
+                let direction = direction.with_kannada_digits(draws_kannada_digits(&font));
+                let converted = convert(&decoded.text, layout, direction);
                 self.rows(source, &decoded, 0, &converted.issues);
                 self.out.push_str(&entities::escape(&converted.text, None));
             }
-            (Direction::ToNudi, None) => self.wrap_kannada(source),
+            (Direction::ToNudi, None) => self.wrap_kannada(source, &font),
             _ => self.out.push_str(source),
         }
     }
 
     /// Wraps each Kannada run in a span set in the legacy font. Text between runs
     /// is copied from the source as it was.
-    fn wrap_kannada(&mut self, source: &str) {
+    fn wrap_kannada(&mut self, source: &str, drawn_in: &str) {
         let decoded = entities::decode(source);
-        let font = entities::escape(&self.settings.fonts.legacy, Some('\'')).replace('"', "&quot;");
+        let legacy = self.settings.fonts.legacy_for(drawn_in);
         let mut last = 0;
-        for run in kannada_runs(&decoded.text) {
+        for (run, font) in nudi_runs(&decoded.text, drawn_in, &legacy) {
+            let font = entities::escape(&font, Some('\'')).replace('"', "&quot;");
             let start = decoded.source_offset(run.start);
             self.out.push_str(&source[last..start]);
             let converted = convert(
                 &decoded.text[run.clone()],
                 self.settings.text_layout,
-                self.settings,
+                self.settings.direction,
             );
             self.rows(source, &decoded, run.start, &converted.issues);
             self.out.push_str(&format!(
@@ -289,6 +290,12 @@ impl Walker<'_> {
             last = decoded.source_offset(run.end);
         }
         self.out.push_str(&source[last..]);
+    }
+
+    fn font(&self) -> String {
+        self.stack
+            .last()
+            .map_or_else(String::new, |o| o.font.clone())
     }
 
     fn to_unicode(&self) -> bool {
@@ -611,6 +618,37 @@ mod tests {
             report.rows.iter().any(|r| r.kind == Kind::Unencodable),
             "{:?}",
             report.rows
+        );
+    }
+
+    #[test]
+    fn digits_are_kannada_where_the_font_draws_them_so() {
+        let html = "<p style=\"font-family:Nudi 01 k\">¥ÀÄl 12</p>\
+                    <p style=\"font-family:Nudi 01 e\">¥ÀÄl 12</p>";
+        let out = to_unicode(html);
+        assert!(out.contains(">ಪುಟ ೧೨</p>"), "{out}");
+        assert!(out.contains(">ಪುಟ 12</p>"), "{out}");
+    }
+
+    #[test]
+    fn matched_fonts_keep_the_design_both_ways() {
+        let page = "<p style=\"font-family:NudiUni05e\">ಪುಟ ೧೨</p><p>ಪುಟ</p>";
+        let mut settings = Settings::new(Direction::ToNudi);
+        settings.fonts.match_nudi = true;
+        let (nudi, _) = convert_file(page.as_bytes(), &settings).unwrap();
+        let nudi = String::from_utf8(nudi).unwrap();
+        assert!(
+            nudi.contains("font-family:'Nudi 05 k'\">¥ÀÅl 12<"),
+            "{nudi}"
+        );
+        assert!(nudi.contains("font-family:'Nudi 01 e'\">¥ÀÅl<"), "{nudi}");
+
+        settings.direction = Direction::ToUnicode(Options::default());
+        let (back, _) = convert_file(nudi.as_bytes(), &settings).unwrap();
+        let back = String::from_utf8(back).unwrap();
+        assert!(
+            back.contains("font-family:'NudiUni05k'\">ಪುಟ ೧೨<"),
+            "{back}"
         );
     }
 

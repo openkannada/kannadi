@@ -15,7 +15,7 @@ pub fn write(doc: &Document, settings: &Settings, format: &str) -> Result<(Vec<u
     let Direction::ToUnicode(options) = settings.direction else {
         bail!("{format} files can only be converted to Unicode");
     };
-    let legacy = LegacyConverter::new(settings, options);
+    let legacy = LegacyConverter::new(options);
     let mut out = String::new();
     let mut report = Report::default();
     let mut left_out: BTreeMap<&str, usize> = BTreeMap::new();
@@ -56,25 +56,15 @@ pub fn write(doc: &Document, settings: &Settings, format: &str) -> Result<(Vec<u
     Ok((out.into_bytes(), report))
 }
 
-/// Converts the legacy parts kannadi-flow reads, with Kannada digits for text in
-/// the `k` fonts, which draw them.
+/// Converts the legacy parts kannadi-flow reads.
 pub struct LegacyConverter {
-    latin_digits: Settings,
-    kannada_digits: Settings,
+    direction: Direction,
 }
 
 impl LegacyConverter {
-    pub fn new(settings: &Settings, options: Options) -> Self {
-        let with = |kannada_digits: bool| Settings {
-            direction: Direction::ToUnicode(Options {
-                kannada_digits: options.kannada_digits || kannada_digits,
-                ..options
-            }),
-            ..settings.clone()
-        };
+    pub fn new(options: Options) -> Self {
         Self {
-            latin_digits: with(false),
-            kannada_digits: with(true),
+            direction: Direction::ToUnicode(options),
         }
     }
 
@@ -87,12 +77,8 @@ impl LegacyConverter {
         location: &str,
         report: &mut Report,
     ) -> String {
-        let settings = if kannada_digits {
-            &self.kannada_digits
-        } else {
-            &self.latin_digits
-        };
-        let converted = convert(codes, layout, settings);
+        let direction = self.direction.with_kannada_digits(kannada_digits);
+        let converted = convert(codes, layout, direction);
         report.rows.extend(
             converted
                 .issues

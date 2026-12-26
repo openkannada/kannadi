@@ -39,6 +39,7 @@ set edit:completion:arg-completer[kannadi] = {|@words|
             cand --strict 'Exit with status 1 if any file has unknown glyphs, malformed syllables or unencodable characters; likely typos do not count'
             cand --kannada-digits 'Write digits as Kannada digits, for text set in the k variants of the Nudi fonts'
             cand --keep-zeros 'Keep a zero typed between letters as a digit; by default it becomes ಂ'
+            cand --nudi-uni 'Set text from Nudi 01 to Nudi 20 in the Unicode Nudi font of the same number, such as NudiUni05e for Nudi 05 e, in HTML and DOCX files. Other text takes --font'
             cand -h 'Print help (see more with ''--help'')'
             cand --help 'Print help (see more with ''--help'')'
             cand -V 'Print version'
@@ -47,7 +48,7 @@ set edit:completion:arg-completer[kannadi] = {|@words|
         &'kannadi;to-nudi'= {
             cand -o 'Folder to write the converted files and reports to'
             cand --out 'Folder to write the converted files and reports to'
-            cand --font 'Font to set converted text in, in HTML and DOCX files'
+            cand --font 'Font to set converted text in, in HTML and DOCX files. By default, text in a Unicode Nudi font takes the older font of the same number, such as Nudi 05 e for NudiUni05e, and other text takes Nudi 01 e'
             cand --legacy-font 'Treat this font as a legacy font too, so text already set in it is left as it is. Repeat for more fonts'
             cand --strict 'Exit with status 1 if any file has unknown glyphs, malformed syllables or unencodable characters; likely typos do not count'
             cand -h 'Print help (see more with ''--help'')'

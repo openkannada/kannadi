@@ -102,6 +102,11 @@ enum Command {
         /// Font to set converted text in, in HTML and DOCX files
         #[arg(long, value_name = "NAME", default_value = convert::UNICODE_FONT)]
         font: String,
+        /// Set text from Nudi 01 to Nudi 20 in the Unicode Nudi font of the same
+        /// number, such as NudiUni05e for Nudi 05 e, in HTML and DOCX files. Other
+        /// text takes --font
+        #[arg(long)]
+        nudi_uni: bool,
         /// Treat this font as a legacy font too, in the layout after `=`
         /// ("My Font=akruti") or else the --layout one. Repeat for more fonts
         #[arg(long, value_name = "NAME[=LAYOUT]", value_parser = parse_legacy_font)]
@@ -115,9 +120,11 @@ enum Command {
     ToNudi {
         #[command(flatten)]
         files: Files,
-        /// Font to set converted text in, in HTML and DOCX files
-        #[arg(long, value_name = "NAME", default_value = convert::LEGACY_FONT)]
-        font: String,
+        /// Font to set converted text in, in HTML and DOCX files. By default, text
+        /// in a Unicode Nudi font takes the older font of the same number, such as
+        /// Nudi 05 e for NudiUni05e, and other text takes Nudi 01 e
+        #[arg(long, value_name = "NAME")]
+        font: Option<String>,
         /// Treat this font as a legacy font too, so text already set in it is
         /// left as it is. Repeat for more fonts
         #[arg(long, value_name = "NAME")]
@@ -207,6 +214,7 @@ fn main() -> ExitCode {
             kannada_digits,
             keep_zeros,
             font,
+            nudi_uni,
             legacy_font,
         } => {
             let options = Options {
@@ -214,7 +222,10 @@ fn main() -> ExitCode {
                 zero_as_anusvara: !keep_zeros,
             };
             let direction = Direction::ToUnicode(options);
-            (files, settings(direction, layout, font, &legacy_font))
+            let mut settings = settings(direction, layout, &legacy_font);
+            settings.fonts.unicode = font;
+            settings.fonts.match_nudi = nudi_uni;
+            (files, settings)
         }
         Command::ToNudi {
             files,
@@ -222,10 +233,12 @@ fn main() -> ExitCode {
             legacy_font,
         } => {
             let legacy_font: Vec<_> = legacy_font.into_iter().map(|name| (name, None)).collect();
-            (
-                files,
-                settings(Direction::ToNudi, Layout::Nudi, font, &legacy_font),
-            )
+            let mut settings = settings(Direction::ToNudi, Layout::Nudi, &legacy_font);
+            settings.fonts.match_nudi = font.is_none();
+            if let Some(font) = font {
+                settings.fonts.legacy = font;
+            }
+            (files, settings)
         }
         Command::Normalize {
             inputs,
@@ -318,15 +331,10 @@ fn form_parser() -> impl clap::builder::TypedValueParser<Value = kannadi::normal
 fn settings(
     direction: Direction,
     layout: Layout,
-    font: String,
     legacy_font: &[(String, Option<Layout>)],
 ) -> Settings {
     let mut settings = Settings::new(direction);
     settings.text_layout = layout;
-    match direction {
-        Direction::ToUnicode(_) => settings.fonts.unicode = font,
-        Direction::ToNudi => settings.fonts.legacy = font,
-    }
     settings.fonts.extra_legacy = legacy_font
         .iter()
         .map(|(name, named)| (name.clone(), named.unwrap_or(layout)))
@@ -506,7 +514,6 @@ mod tests {
         ]);
         let Command::ToUnicode {
             layout,
-            font,
             legacy_font,
             ..
         } = cli.command
@@ -516,7 +523,6 @@ mod tests {
         let s = settings(
             Direction::ToUnicode(Options::default()),
             layout,
-            font,
             &legacy_font,
         );
         assert_eq!(s.text_layout, Layout::Akruti);

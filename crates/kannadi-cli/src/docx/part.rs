@@ -4,14 +4,14 @@ use std::ops::Range;
 
 use anyhow::{bail, Result};
 use kannadi::akshara::aksharas;
-use kannadi::legacy::{syllable_starts, Layout};
+use kannadi::legacy::{draws_kannada_digits, nudi_legacy_font, syllable_starts, Layout};
 
-use crate::convert::{convert, kannada_runs, Direction, Issue, Settings};
+use crate::convert::{convert, nudi_runs, Direction, Issue, Settings};
 use crate::edits::{apply, overlap};
 use crate::report::Row;
 
 use super::scan::{scan, Element, Paragraph, Piece, Properties, Run};
-use super::styles::{FontSetting, Styles};
+use super::styles::{RunFonts, Styles};
 use super::xml;
 
 const BOM: &str = "\u{FEFF}";
@@ -32,10 +32,14 @@ pub fn convert_part(
     let mut edits = Vec::new();
     let mut fallback_rows = Vec::new();
     for paragraph in &scan(source, &settings.fonts)? {
-        let layouts: Vec<Option<Layout>> = paragraph
+        let fonts: Vec<RunFonts> = paragraph
             .runs
             .iter()
-            .map(|r| layout(r, paragraph, styles))
+            .map(|r| run_fonts(r, paragraph, styles))
+            .collect();
+        let layouts: Vec<Option<Layout>> = fonts
+            .iter()
+            .map(|f| settings.fonts.layout(f.latin.as_deref()?))
             .collect();
         let location = format!("{name}, paragraph {}", paragraph.number);
         let mut converted = vec![false; paragraph.runs.len()];
@@ -44,6 +48,7 @@ pub fn convert_part(
                 source,
                 paragraph,
                 settings,
+                fonts: &fonts,
                 layout: layouts[group[0].0].unwrap_or(settings.text_layout),
                 location: &location,
             };
@@ -59,10 +64,12 @@ pub fn convert_part(
             }
         }
         if to_unicode {
-            let runs = paragraph.runs.iter().zip(&converted).filter(|(_, &c)| c);
-            for (run, _) in runs {
-                let properties =
-                    unicode_properties(source, run.properties.as_ref(), &settings.fonts.unicode);
+            let runs = paragraph.runs.iter().zip(&fonts).zip(&converted);
+            for ((run, fonts), _) in runs.filter(|(_, &c)| c) {
+                let font = settings
+                    .fonts
+                    .unicode_for(fonts.latin.as_deref().unwrap_or_default());
+                let properties = unicode_properties(source, run.properties.as_ref(), &font);
                 match &run.properties {
                     Some(p) => edits.push((p.span.clone(), properties)),
                     None => edits.push((run.content_start..run.content_start, properties)),
@@ -126,6 +133,8 @@ struct Edit<'a> {
     source: &'a str,
     paragraph: &'a Paragraph,
     settings: &'a Settings,
+    /// The fonts of each run of the paragraph.
+    fonts: &'a [RunFonts],
     /// The layout the group is read in, or written in.
     layout: Layout,
     location: &'a str,
@@ -138,18 +147,15 @@ impl Edit<'_> {
         edits: &mut Vec<(Range<usize>, String)>,
         rows: &mut Vec<Row>,
     ) {
-        let pieces: Vec<(&Run, &'static str, &Range<usize>, &Range<usize>)> = group
+        let pieces: Vec<(usize, &'static str, &Range<usize>, &Range<usize>)> = group
             .iter()
-            .filter_map(|&(r, p)| {
-                let run = &self.paragraph.runs[r];
-                match &run.pieces[p] {
-                    Piece::Text {
-                        element,
-                        tag,
-                        content,
-                    } => Some((run, *element, tag, content)),
-                    Piece::Break => None,
-                }
+            .filter_map(|&(r, p)| match &self.paragraph.runs[r].pieces[p] {
+                Piece::Text {
+                    element,
+                    tag,
+                    content,
+                } => Some((r, *element, tag, content)),
+                Piece::Break => None,
             })
             .collect();
         let originals: Vec<String> = pieces
@@ -162,11 +168,16 @@ impl Edit<'_> {
         {
             let new = match self.settings.direction {
                 Direction::ToUnicode(_) => {
-                    let converted = convert(text, self.layout, self.settings);
+                    let digits = self.fonts[*run]
+                        .latin
+                        .as_deref()
+                        .is_some_and(draws_kannada_digits);
+                    let direction = self.settings.direction.with_kannada_digits(digits);
+                    let converted = convert(text, self.layout, direction);
                     add_rows(rows, self.location, &converted.issues);
                     xml::escape(&converted.text)
                 }
-                Direction::ToNudi => match self.splice(run, element, text, rows) {
+                Direction::ToNudi => match self.splice(*run, element, text, rows) {
                     Some(spliced) => spliced,
                     None if text == original => continue,
                     None => xml::escape(text),
@@ -182,26 +193,26 @@ impl Edit<'_> {
 
     /// The content of a text element with each Kannada run moved into a new run set
     /// in the legacy font, or `None` if `text` has no Kannada.
-    fn splice(&self, run: &Run, element: &str, text: &str, rows: &mut Vec<Row>) -> Option<String> {
-        let runs = kannada_runs(text);
+    fn splice(&self, run: usize, element: &str, text: &str, rows: &mut Vec<Row>) -> Option<String> {
+        let RunFonts { latin, complex } = &self.fonts[run];
+        let latin = latin.as_deref().unwrap_or_default();
+        let drawn_in = complex
+            .as_deref()
+            .filter(|f| nudi_legacy_font(f).is_some())
+            .unwrap_or(latin);
+        let runs = nudi_runs(text, latin, &self.settings.fonts.legacy_for(drawn_in));
         if runs.is_empty() {
             return None;
         }
-        let own = run
-            .properties
-            .as_ref()
-            .map_or("", |p| &self.source[p.span.clone()]);
-        let legacy = legacy_properties(
-            self.source,
-            run.properties.as_ref(),
-            &self.settings.fonts.legacy,
-        );
+        let properties = self.paragraph.runs[run].properties.as_ref();
+        let own = properties.map_or("", |p| &self.source[p.span.clone()]);
         let open = format!("<{element} xml:space=\"preserve\">");
         let close = format!("</{element}></w:r>");
         let mut out = String::new();
         let mut last = 0;
-        for range in runs {
-            let converted = convert(&text[range.clone()], self.layout, self.settings);
+        for (range, font) in runs {
+            let legacy = legacy_properties(self.source, properties, &font);
+            let converted = convert(&text[range.clone()], self.layout, self.settings.direction);
             add_rows(rows, self.location, &converted.issues);
             out.push_str(&xml::escape(&text[last..range.start]));
             out.push_str(&format!("{close}<w:r>{legacy}{open}"));
@@ -334,20 +345,16 @@ fn rewrite(source: &str, p: &Properties, edits: Vec<(Range<usize>, String)>) -> 
     apply(&source[p.span.clone()], edits)
 }
 
-/// The layout of a run set in a legacy font: by its own fonts, then its character
-/// style, then its paragraph style or the default paragraph style, then the
-/// document defaults.
-fn layout(run: &Run, paragraph: &Paragraph, styles: &Styles) -> Option<Layout> {
-    let p = run.properties.as_ref();
-    let character = || {
-        p.and_then(|p| p.style.as_deref())
-            .map_or(FontSetting::Inherit, |s| styles.font(s))
-    };
-    p.map_or(FontSetting::Inherit, |p| p.font)
-        .or_else(character)
-        .or_else(|| styles.paragraph(paragraph.style.as_deref()))
-        .or_else(|| styles.document_default())
-        .layout()
+/// The fonts of a run: its own, then its character style's, then its paragraph
+/// style's or the default paragraph style's, then the document defaults.
+fn run_fonts(run: &Run, paragraph: &Paragraph, styles: &Styles) -> RunFonts {
+    let (own, character) = run.properties.as_ref().map_or_else(Default::default, |p| {
+        let style = p.style.as_deref().map(|s| styles.fonts(s));
+        (p.set_fonts.clone(), style.unwrap_or_default())
+    });
+    own.or(character)
+        .or(styles.paragraph(paragraph.style.as_deref()))
+        .or(styles.document_default())
 }
 
 fn add_rows(rows: &mut Vec<Row>, location: &str, issues: &[Issue]) {

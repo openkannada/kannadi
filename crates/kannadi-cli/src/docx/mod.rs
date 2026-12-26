@@ -278,6 +278,39 @@ mod tests {
     }
 
     #[test]
+    fn digits_are_kannada_where_the_font_draws_them_so() {
+        let k_font = NUDI.replace("01 e", "01 k");
+        let body = format!(
+            "<w:p><w:r><w:rPr>{k_font}</w:rPr><w:t>12</w:t></w:r>\
+             <w:r><w:rPr>{NUDI}</w:rPr><w:t>34 PÀ</w:t></w:r></w:p>"
+        );
+        let (xml, _) = run(&docx(&body, None), to_unicode());
+        assert!(xml.contains(">೧೨</w:t>"), "{xml}");
+        assert!(xml.contains(">34 ಕ</w:t>"), "{xml}");
+    }
+
+    #[test]
+    fn matched_fonts_keep_the_design_both_ways() {
+        // Word draws Kannada in the complex-script font, here from a style.
+        let styles = "<w:style w:type=\"character\" w:styleId=\"K\"><w:rPr>\
+                      <w:rFonts w:ascii=\"Arial\" w:cs=\"NudiUni05e\"/></w:rPr></w:style>";
+        let body = "<w:p><w:r><w:rPr><w:rStyle w:val=\"K\"/></w:rPr><w:t>ಪುಟ ೧೨</w:t></w:r>\
+                    <w:r><w:t>ಕ</w:t></w:r></w:p>";
+        let mut settings = Settings::new(Direction::ToNudi);
+        settings.fonts.match_nudi = true;
+        let (nudi, _) = convert_file(&docx(body, Some(styles)), &settings).unwrap();
+        let xml = document(&nudi);
+        assert!(xml.contains("w:ascii=\"Nudi 05 k\""), "{xml}");
+        assert!(xml.contains("w:ascii=\"Nudi 01 e\""), "{xml}");
+
+        settings.direction = to_unicode();
+        let (back, _) = convert_file(&nudi, &settings).unwrap();
+        let xml = document(&back);
+        assert!(xml.contains("w:cs=\"NudiUni05k\""), "{xml}");
+        assert!(xml.contains(">ಪುಟ ೧೨</w:t>"), "{xml}");
+    }
+
+    #[test]
     fn odd_but_valid_xml_is_handled() {
         let bom = format!("\u{FEFF}<w:document {W}><w:body><w:p><w:r><w:rPr>{NUDI}</w:rPr><w:t>PÀ</w:t></w:r></w:p></w:body></w:document>");
         let mut writer = ZipWriter::new(Cursor::new(Vec::new()));

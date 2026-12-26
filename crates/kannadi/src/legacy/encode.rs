@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::sync::OnceLock;
@@ -5,7 +6,7 @@ use std::sync::OnceLock;
 use unicode_normalization::UnicodeNormalization;
 
 use crate::akshara::{aksharas, Akshara, AksharaKind, AA_YA};
-use crate::chars::{class, is_consonant, Class, VIRAMA, ZWJ, ZWNJ};
+use crate::chars::{class, is_consonant, Class, NUKTA, VIRAMA, ZWJ, ZWNJ};
 use crate::numerals::to_ascii_digit;
 
 use super::table::{file_name, rows, subscripts, Entry, Prefer};
@@ -51,7 +52,10 @@ impl Encoding {
 /// font uses in that position is chosen.
 ///
 /// When the result [`is_clean`](Encoding::is_clean),
-/// [`to_unicode`](super::to_unicode) gives back the NFC form of the input.
+/// [`to_unicode`](super::to_unicode) gives back the NFC form of the input, without
+/// any joiner after a virama that no consonant follows, as in ಆಫ್ + ZWNJ, and with
+/// ZWNJ for a ZWJ between a virama and a consonant. Fonts draw both spellings the
+/// same, and [`normalize`](crate::normalize()) makes the same changes.
 /// Kannada digits are written with the layout's glyphs for them, and a digit the
 /// layout has no glyph for, such as ೦ in Akruti, is reported. A layout with no
 /// Kannada digit glyphs, such as Nudi, gets ASCII digits, which the `k` variants of the Nudi fonts
@@ -73,6 +77,7 @@ pub fn from_unicode(text: &str, layout: Layout) -> Encoding {
 }
 
 fn encode_with(text: &str, glyphs: &'static Glyphs) -> Encoding {
+    let text = &settle_zwj(text, glyphs);
     let mut writer = Writer {
         glyphs,
         text,
@@ -91,11 +96,17 @@ fn encode_with(text: &str, glyphs: &'static Glyphs) -> Encoding {
             malformed.push(offset..offset + akshara.text.len());
         }
         let next = text[offset + akshara.text.len()..].chars().next();
-        let explicit_virama = next.is_some_and(|c| {
-            writer.glyphs.has_subscript(c)
-                || (is_consonant(c) && akshara.text.starts_with("ರ\u{0CCD}\u{200C}"))
-        });
-        match Parts::of(&chars, explicit_virama) {
+        // Before a consonant, a ZWNJ is written as a visible virama only where that
+        // reads back so. Before anything else the virama is visible either way.
+        let joiner_settled = match next.filter(|&c| is_consonant(c)) {
+            Some(c) => {
+                akshara.text.ends_with(ZWNJ)
+                    && (writer.glyphs.has_subscript(c)
+                        || akshara.text.starts_with("ರ\u{0CCD}\u{200C}"))
+            }
+            None => true,
+        };
+        match Parts::of(&chars, joiner_settled) {
             Some(parts) => {
                 for part in parts.split_at_missing_subscript(writer.glyphs) {
                     writer.consonant(&part);
@@ -105,7 +116,7 @@ fn encode_with(text: &str, glyphs: &'static Glyphs) -> Encoding {
             // A layout with no glyph for the subscript gets ಆ, a visible virama and ಯ.
             None if akshara.text.starts_with(AA_YA) => {
                 chars[..2].iter().for_each(|&c| writer.single(c));
-                match Parts::of(&chars[2..], explicit_virama) {
+                match Parts::of(&chars[2..], joiner_settled) {
                     Some(parts) => parts
                         .split_at_missing_subscript(writer.glyphs)
                         .iter()
@@ -122,6 +133,37 @@ fn encode_with(text: &str, glyphs: &'static Glyphs) -> Encoding {
         unencodable: writer.unencodable,
         malformed,
     }
+}
+
+/// `text` with each virama + ZWJ before a consonant spelled as fonts draw it (rules
+/// C6 and C7 of the normalization profile): a ZWNJ for the visible virama, or after
+/// a ರ that starts its syllable, ZWJ + virama. Byte offsets stay the same. A
+/// consonant with no subscript glyph keeps its ZWJ, which is then reported.
+fn settle_zwj<'t>(text: &'t str, glyphs: &Glyphs) -> Cow<'t, str> {
+    if !text.contains("\u{0CCD}\u{200D}") {
+        return Cow::Borrowed(text);
+    }
+    let mut chars: Vec<char> = text.chars().collect();
+    for i in 1..chars.len().saturating_sub(2) {
+        let after_consonant = match chars[i - 1] {
+            NUKTA => i > 1 && is_consonant(chars[i - 2]),
+            c => is_consonant(c),
+        };
+        let cluster = chars[i] == VIRAMA
+            && chars[i + 1] == ZWJ
+            && after_consonant
+            && glyphs.has_subscript(chars[i + 2]);
+        if !cluster {
+            continue;
+        }
+        let starts = i < 2 || !matches!(chars[i - 2], VIRAMA | ZWJ);
+        if chars[i - 1] == 'ರ' && starts {
+            chars.swap(i, i + 1);
+        } else {
+            chars[i + 1] = ZWNJ;
+        }
+    }
+    Cow::Owned(chars.into_iter().collect())
 }
 
 /// Converts Unicode Kannada to the glyph codes of the Nudi and Baraha ANSI fonts:
@@ -321,11 +363,13 @@ struct Parts {
 }
 
 impl Parts {
-    /// None unless `chars` starts with a consonant. `explicit_virama` says whether a
-    /// final virama + ZWNJ is written as a visible virama that reads back so: the
-    /// next akshara starts with a consonant the layout draws as a subscript, or
-    /// with any consonant after ರ alone, which could have been the arkavattu.
-    fn of(chars: &[(usize, char)], explicit_virama: bool) -> Option<Self> {
+    /// None unless `chars` starts with a consonant. `joiner_settled` says whether a
+    /// joiner after a final virama needs no report: no consonant follows, so it
+    /// changes nothing (rule C8 of the normalization profile), or it is a ZWNJ and
+    /// the visible virama reads back so. That takes a next consonant the layout
+    /// draws as a subscript, or any after ರ alone, which could have been the
+    /// arkavattu.
+    fn of(chars: &[(usize, char)], joiner_settled: bool) -> Option<Self> {
         if chars.first().map(|&(_, c)| class(c)) != Some(Class::Consonant) {
             return None;
         }
@@ -360,9 +404,9 @@ impl Parts {
                 {
                     parts.full_ra = Some(i);
                 }
-                _ if c == ZWNJ
+                _ if matches!(c, ZWNJ | ZWJ)
                     && n + 1 == chars.len()
-                    && explicit_virama
+                    && joiner_settled
                     && n.checked_sub(1).and_then(class_at) == Some(Class::Virama) => {}
                 _ => parts.other.push((i, c)),
             }
@@ -641,7 +685,6 @@ impl Writer<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::chars::NUKTA;
     use crate::legacy::{nudi_to_unicode, to_unicode, Options};
 
     fn encode(text: &str) -> Vec<u8> {
@@ -864,12 +907,21 @@ mod tests {
     }
 
     #[test]
-    fn zwnj_elsewhere_is_reported_and_its_virama_kept() {
-        for text in ["ಆಫ್\u{200C}", "ಆಫ್\u{200C} ನ"] {
-            let e = unicode_to_nudi(text);
-            assert_eq!(e.unencodable.len(), 1, "{text:?}");
-            let back = nudi_to_unicode(&e.text.replace('\u{200C}', ""), &Options::default());
-            assert_eq!(back.text, text.replace('\u{200C}', ""));
+    fn a_joiner_that_changes_nothing_is_left_out() {
+        for joiner in [ZWNJ, ZWJ] {
+            for after in ["", " ನ", ".", "ಅ", "೧"] {
+                let text = format!("ಆಫ್{joiner}{after}");
+                let e = unicode_to_nudi(&text);
+                assert!(e.is_clean(), "{text:?}: {e:?}");
+                assert_eq!(e.text, unicode_to_nudi(&format!("ಆಫ್{after}")).text);
+            }
+        }
+    }
+
+    #[test]
+    fn other_joiners_are_reported() {
+        for text in ["ಕ\u{200C}", "ಅ\u{200C}", "ಆಫ್\u{200C}\u{200C}"] {
+            assert_eq!(unicode_to_nudi(text).unencodable.len(), 1, "{text:?}");
         }
     }
 
@@ -924,15 +976,34 @@ mod tests {
     }
 
     #[test]
-    fn zwj_is_reported_and_the_cluster_kept() {
-        let e = unicode_to_nudi("ರ್\u{200D}ಕ");
-        assert_eq!(e.unencodable.len(), 1);
-        let back = nudi_to_unicode(&e.text.replace('\u{200D}', ""), &Options::default());
-        assert_eq!(back.text, "ರ್ಕ");
-        let e = unicode_to_nudi("ಕ್\u{200D}");
-        assert_eq!(e.unencodable.len(), 1);
-        let back = nudi_to_unicode(&e.text.replace('\u{200D}', ""), &Options::default());
-        assert_eq!(back.text, "ಕ್");
+    fn zwj_after_a_virama_writes_as_fonts_draw_it() {
+        // ಯೂನಿಕೋಡ್‍ಗೆ is from the help file of Nudi 6.5.
+        for word in [
+            "ಯೂನಿಕೋಡ್\u{200D}ಗೆ",
+            "ರಾಜ್\u{200D}ಕುಮಾರ್",
+            "ನೆದರ್\u{200D}ಲ್ಯಾಂಡ್ಸ್",
+            "ರ್\u{200D}ಯಾಂಕ್",
+            "ಪ್ರ್\u{200D}ಕ",
+            "ಆಫ಼್\u{200D}ನ",
+        ] {
+            let e = unicode_to_nudi(word);
+            assert!(e.is_clean(), "{word}: {e:?}");
+            assert_eq!(e.text, unicode_to_nudi(&crate::normalize(word)).text);
+            let back = nudi_to_unicode(&e.text, &Options::default());
+            assert_eq!(back.text, crate::normalize(word));
+        }
+        let e = unicode_to_nudi("ಡ್\u{200D}ಗೆ A");
+        assert_eq!(e.unencodable[0].offset, "ಡ್\u{200D}ಗೆ ".len());
+        // Shree-Lipi has no subscript ಢ.
+        for word in ["ಬುಡ್\u{200D}ಢ", "ಬರ್\u{200D}ಢ"] {
+            let e = from_unicode(word, Layout::ShreeLipi);
+            let at = word.find(ZWJ).unwrap();
+            let expected = Unencodable {
+                offset: at,
+                character: ZWJ,
+            };
+            assert_eq!(e.unencodable, [expected], "{word}");
+        }
     }
 
     #[test]

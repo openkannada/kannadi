@@ -43,6 +43,7 @@ Register-ArgumentCompleter -Native -CommandName 'kannadi' -ScriptBlock {
             [CompletionResult]::new('--strict', '--strict', [CompletionResultType]::ParameterName, 'Exit with status 1 if any file has unknown glyphs, malformed syllables or unencodable characters; likely typos do not count')
             [CompletionResult]::new('--kannada-digits', '--kannada-digits', [CompletionResultType]::ParameterName, 'Write digits as Kannada digits, for text set in the k variants of the Nudi fonts')
             [CompletionResult]::new('--keep-zeros', '--keep-zeros', [CompletionResultType]::ParameterName, 'Keep a zero typed between letters as a digit; by default it becomes ಂ')
+            [CompletionResult]::new('--nudi-uni', '--nudi-uni', [CompletionResultType]::ParameterName, 'Set text from Nudi 01 to Nudi 20 in the Unicode Nudi font of the same number, such as NudiUni05e for Nudi 05 e, in HTML and DOCX files. Other text takes --font')
             [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
             [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
             [CompletionResult]::new('-V', '-V ', [CompletionResultType]::ParameterName, 'Print version')
@@ -52,7 +53,7 @@ Register-ArgumentCompleter -Native -CommandName 'kannadi' -ScriptBlock {
         'kannadi;to-nudi' {
             [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Folder to write the converted files and reports to')
             [CompletionResult]::new('--out', '--out', [CompletionResultType]::ParameterName, 'Folder to write the converted files and reports to')
-            [CompletionResult]::new('--font', '--font', [CompletionResultType]::ParameterName, 'Font to set converted text in, in HTML and DOCX files')
+            [CompletionResult]::new('--font', '--font', [CompletionResultType]::ParameterName, 'Font to set converted text in, in HTML and DOCX files. By default, text in a Unicode Nudi font takes the older font of the same number, such as Nudi 05 e for NudiUni05e, and other text takes Nudi 01 e')
             [CompletionResult]::new('--legacy-font', '--legacy-font', [CompletionResultType]::ParameterName, 'Treat this font as a legacy font too, so text already set in it is left as it is. Repeat for more fonts')
             [CompletionResult]::new('--strict', '--strict', [CompletionResultType]::ParameterName, 'Exit with status 1 if any file has unknown glyphs, malformed syllables or unencodable characters; likely typos do not count')
             [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
