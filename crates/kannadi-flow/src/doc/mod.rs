@@ -11,12 +11,11 @@ mod fib;
 mod sprm;
 mod tables;
 
-use std::collections::HashSet;
 use std::io::{Cursor, Read};
 
 use anyhow::{bail, Context, Result};
 
-use crate::{Document, Story};
+use crate::{Document, Headers, Story, FOOTER, HEADER};
 use fib::{Fib, HEADERS, STORIES};
 use sprm::CharProps;
 use tables::{ParagraphProps, Piece, Spans, Styles};
@@ -24,6 +23,14 @@ use tables::{ParagraphProps, Piece, Spans, Styles};
 /// The most a stream may hold, in bytes; it also bounds the characters, as each
 /// takes at least 1 byte.
 const MAX_STREAM: u64 = 1 << 26;
+
+/// Parts at the start of the header story that are not headers: the lines and
+/// notices above footnotes and endnotes ([MS-DOC] 2.3.3). They hold text only when
+/// someone typed over them.
+const NOTE_SEPARATORS: usize = 6;
+
+/// The parts of each section after them: for even pages, odd pages, then the first.
+const SECTION_PARTS: [&str; 6] = [HEADER, HEADER, FOOTER, FOOTER, HEADER, FOOTER];
 
 /// Reads the stories of a `.doc` file. Fails on files that are not Word 97 or
 /// later, or are password-protected.
@@ -57,13 +64,12 @@ pub fn read(bytes: &[u8]) -> Result<Document> {
     let mut cp = 0u32;
     for (i, ((name, _), ccp)) in STORIES.into_iter().zip(fib.ccp).enumerate() {
         let end = cp.saturating_add(ccp);
-        let story = if i == HEADERS {
-            reader.headers(name, cp, end, part(fib.hdd))
+        if i == HEADERS {
+            doc.stories
+                .extend(reader.headers(name, cp, end, part(fib.hdd)));
         } else {
-            reader.story(name, cp, end)
-        };
-        if !story.is_empty() {
-            doc.stories.push(story);
+            doc.stories
+                .extend(Some(reader.story(name, cp, end)).filter(|s| !s.is_empty()));
         }
         cp = end;
     }
@@ -154,41 +160,42 @@ impl Reader<'_> {
         story
     }
 
-    /// The headers and footers at `start..end`, split where the PlcfHdd `plc` says
-    /// ([MS-DOC] 2.9.193). Each with text is written once, however many sections or
-    /// pages repeat it.
-    fn headers(&self, name: &'static str, start: u32, end: u32, plc: &[u8]) -> Story {
+    /// The note separators, headers and footers at `start..end`, split where the
+    /// PlcfHdd `plc` says ([MS-DOC] 2.8.22), or 1 story called `name` when it is too
+    /// short to hold a header.
+    fn headers(
+        &self,
+        name: &'static str,
+        start: u32,
+        end: u32,
+        plc: &[u8],
+    ) -> impl Iterator<Item = Story> {
+        let mut out = Headers::default();
         let bounds: Vec<u32> = plc
             .as_chunks::<4>()
             .0
             .iter()
             .map(|&b| u32::from_le_bytes(b))
             .collect();
-        if bounds.len() < 2 {
-            return self.story(name, start, end);
+        if bounds.len() < NOTE_SEPARATORS + 2 {
+            out.add(self.story(name, start, end));
+            return out.into_stories();
         }
-        let mut out = Story::new(name);
-        out.paragraphs.clear();
-        let mut seen = HashSet::new();
         let mut done = start;
-        for pair in bounds.windows(2) {
+        for (i, pair) in bounds.windows(2).enumerate() {
             let from = start.saturating_add(pair[0]).max(done);
             let to = start.saturating_add(pair[1]).min(end);
             if from >= to {
                 continue;
             }
             done = to;
-            let part = self.story(name, from, to);
-            if part.is_empty() || seen.contains(&part.paragraphs) {
-                continue;
-            }
-            out.paragraphs.extend(part.paragraphs.iter().cloned());
-            seen.insert(part.paragraphs);
+            let name = match i.checked_sub(NOTE_SEPARATORS) {
+                Some(part) => SECTION_PARTS[part % SECTION_PARTS.len()],
+                None => "note separators",
+            };
+            out.add(self.story(name, from, to));
         }
-        if out.paragraphs.is_empty() {
-            out.paragraphs.push(Vec::new());
-        }
-        out
+        out.into_stories()
     }
 
     /// Adds the pending items to `story`, their fonts read over paragraph style `istd`.

@@ -431,6 +431,7 @@ pub struct WordText {
     layouts: Vec<String>,
     digits: Vec<u8>,
     fonts: Vec<String>,
+    parts: Vec<&'static str>,
     problem_pages: Vec<u32>,
     skipped_fonts: Vec<String>,
     unreadable: u32,
@@ -468,6 +469,17 @@ impl WordText {
         self.fonts.clone()
     }
 
+    /// The part of the Word file each segment is from, so a header or footer can be
+    /// shown as one: `"body"`, `"footnotes"`, `"header"`, `"footer"`, `"comments"`,
+    /// `"endnotes"`, `"text boxes"` or `"header text boxes"`. `"note separators"` is
+    /// text typed where Word draws the line above notes, and `"headers and footers"`
+    /// is for a file that does not say where each one starts. `""` for the empty
+    /// line between 2 parts, and in PDFs.
+    #[wasm_bindgen(getter)]
+    pub fn parts(&self) -> Vec<String> {
+        self.parts.iter().map(|&name| name.to_string()).collect()
+    }
+
     /// The numbers of PDF pages, from 1, with text that could not be read: the
     /// page itself, or strings in a font it does not define. Empty for Word files.
     #[wasm_bindgen(getter, js_name = problemPages)]
@@ -491,7 +503,14 @@ impl WordText {
 }
 
 impl WordText {
-    fn push(&mut self, text: &str, layout: Option<legacy::Layout>, digits: bool, font: &str) {
+    fn push(
+        &mut self,
+        text: &str,
+        layout: Option<legacy::Layout>,
+        digits: bool,
+        font: &str,
+        part: &'static str,
+    ) {
         let layout = layout.map_or("", |l| l.name());
         let digits = u8::from(digits);
         match (
@@ -499,8 +518,11 @@ impl WordText {
             self.layouts.last(),
             self.digits.last(),
             self.fonts.last(),
+            self.parts.last(),
         ) {
-            (Some(last), Some(l), Some(&d), Some(f)) if l == layout && d == digits && f == font => {
+            (Some(last), Some(l), Some(&d), Some(f), Some(&p))
+                if l == layout && d == digits && f == font && p == part =>
+            {
                 last.push_str(text)
             }
             _ => {
@@ -508,11 +530,18 @@ impl WordText {
                 self.layouts.push(layout.to_string());
                 self.digits.push(digits);
                 self.fonts.push(font.to_string());
+                self.parts.push(part);
             }
         }
     }
 
-    fn push_part(&mut self, part: &kannadi_flow::Part, fonts: &[kannadi_flow::Font]) {
+    /// Adds `part` of a line in the story `story`.
+    fn push_part(
+        &mut self,
+        part: &kannadi_flow::Part,
+        fonts: &[kannadi_flow::Font],
+        story: &'static str,
+    ) {
         let name = |font: Option<usize>| {
             font.and_then(|f| fonts.get(f))
                 .map_or("", |f| f.name.as_str())
@@ -522,12 +551,12 @@ impl WordText {
                 codes,
                 layout,
                 kannada_digits,
-            } => self.push(codes, Some(*layout), *kannada_digits, ""),
+            } => self.push(codes, Some(*layout), *kannada_digits, "", story),
             kannadi_flow::Part::Text { font, text, .. } => {
-                self.push(text, None, false, name(*font))
+                self.push(text, None, false, name(*font), story)
             }
             kannadi_flow::Part::NoTable { font, text } => {
-                self.push(text, None, false, name(Some(*font)))
+                self.push(text, None, false, name(Some(*font)), story)
             }
         }
     }
@@ -536,11 +565,17 @@ impl WordText {
 impl From<&kannadi_flow::Document> for WordText {
     fn from(doc: &kannadi_flow::Document) -> Self {
         let mut out = WordText::default();
-        for (i, line) in doc.lines(legacy::font_layout).iter().enumerate() {
+        for (i, (story, lines)) in doc.story_lines(legacy::font_layout).enumerate() {
             if i > 0 {
-                out.push("\n", None, false, "");
+                out.push("\n\n", None, false, "", "");
             }
-            line.iter().for_each(|part| out.push_part(part, &doc.fonts));
+            for (j, line) in lines.iter().enumerate() {
+                if j > 0 {
+                    out.push("\n", None, false, "", story);
+                }
+                line.iter()
+                    .for_each(|part| out.push_part(part, &doc.fonts, story));
+            }
         }
         out
     }
@@ -740,6 +775,28 @@ mod tests {
             ]
         );
         assert_eq!(w.fonts(), ["", "Times New Roman", "", ""]);
+    }
+
+    #[test]
+    fn each_header_and_footer_is_named_and_stands_apart() {
+        let rtf = br"{\rtf1\ansi{\fonttbl{\f0 Nudi 01 e;}}{\header\f0 P\'c0\par\'a3\par}{\footer Page 1\par}Body\par More{\footnote Note}\par}";
+        let w = read_word(rtf).unwrap();
+        let named: Vec<(String, String)> = w.parts().into_iter().zip(w.texts()).collect();
+        let named: Vec<(&str, &str)> = named.iter().map(|(p, t)| (&**p, &**t)).collect();
+        assert_eq!(
+            named,
+            [
+                ("body", "Body\nMore"),
+                ("", "\n\n"),
+                ("footnotes", "Note"),
+                ("", "\n\n"),
+                ("header", "PÀ"),
+                ("header", "\n"),
+                ("header", "£"),
+                ("", "\n\n"),
+                ("footer", "Page 1"),
+            ]
+        );
     }
 
     #[test]

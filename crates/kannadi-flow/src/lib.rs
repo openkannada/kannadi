@@ -26,6 +26,8 @@ pub mod rtf;
 
 pub use lines::Part;
 
+use std::collections::HashMap;
+
 use anyhow::Result;
 
 /// Reads a `.doc` or RTF file, told apart by their first bytes: RTF starts with
@@ -61,8 +63,16 @@ pub struct Run {
     pub text: String,
 }
 
-/// A part of the document with its own text, such as the body or the footnotes.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// The [`Story::name`] of each header and each footer.
+pub(crate) const HEADER: &str = "header";
+pub(crate) const FOOTER: &str = "footer";
+
+/// A part of the document with its own text, such as the body, the footnotes or
+/// 1 header. `name` is "body", "footnotes", "header", "footer", "comments",
+/// "endnotes", "text boxes" or "header text boxes". A `.doc` file may also have
+/// "note separators", for text typed where Word draws the line above notes, and has
+/// "headers and footers" when it does not say where each one starts.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Story {
     pub name: &'static str,
     pub paragraphs: Vec<Vec<Run>>,
@@ -113,6 +123,28 @@ impl Story {
         while self.paragraphs.len() > 1 && self.paragraphs.last().is_some_and(Vec::is_empty) {
             self.paragraphs.pop();
         }
+    }
+}
+
+/// The headers and footers of a file, each with its place in it. One with no text,
+/// or that repeats another as every section may, is never held, so a file with
+/// millions of them takes little memory.
+#[derive(Default)]
+pub(crate) struct Headers(HashMap<Story, usize>);
+
+impl Headers {
+    pub(crate) fn add(&mut self, story: Story) {
+        if !story.is_empty() {
+            let place = self.0.len();
+            self.0.entry(story).or_insert(place);
+        }
+    }
+
+    /// In file order, with the footers after the rest.
+    pub(crate) fn into_stories(self) -> impl Iterator<Item = Story> {
+        let mut stories: Vec<_> = self.0.into_iter().collect();
+        stories.sort_unstable_by_key(|(story, place)| (story.name == FOOTER, *place));
+        stories.into_iter().map(|(story, _)| story)
     }
 }
 
