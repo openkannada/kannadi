@@ -278,6 +278,15 @@ mod tests {
         let last = b"BT /F1 12 Tf 72 700 Td (P\xC0) Tj 48 0 Td (\xAB\xC4\xC3\xB8\xC0\xAE) Tj \
             -2 -14 Td (\xC1w) Tj ET";
         assert_eq!(read(last), "ಕ ಮೀಸಲಾ\nತಿ\n");
+        // A paragraph with its first line indented by half an inch.
+        let indented =
+            b"BT /F1 12 Tf 108 700 Td (\xAB\xC4\xC3\xB8\xC0\xAE) Tj -36 -14 Td (\xC1w) Tj ET";
+        assert_eq!(read(indented), "ಮೀಸಲಾ\nತಿ\n");
+        // ಕ is centered between the 2 lines of the first cell, on a line of its own.
+        let centered =
+            b"BT /F1 12 Tf 72 700 Td (\xAB\xC4\xC3\xB8\xC0\xAE) Tj 228 -7 Td (P\xC0) Tj \
+            -228 -7 Td (\xC1w) Tj ET";
+        assert_eq!(read(centered), "ಮೀಸಲ\nಕ\nಾತಿ\n");
         // The next line is in a column to the right.
         let right = b"BT /F1 12 Tf 72 700 Td (\xAB\xC4\xC3\xB8\xC0\xAE) Tj \
             100 -14 Td (\xC1w) Tj ET";

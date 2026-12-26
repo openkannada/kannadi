@@ -321,7 +321,13 @@ proptest! {
                 let back = to_unicode(&encoded.text, layout, &keep_zeros);
                 prop_assert!(back.is_clean(), "{}: {:?} from {:?}", layout, back, encoded.text);
                 let expected: String = numerals::to_ascii_digits(&s).nfc().collect();
-                prop_assert_eq!(back.text, expected, "{}", layout);
+                // A joiner after a virama comes back in the profile's spelling, or not
+                // at all where it changes nothing.
+                if s.contains("\u{0CCD}\u{200C}") || s.contains("\u{0CCD}\u{200D}") {
+                    prop_assert_eq!(normalize(&back.text), normalize(&expected), "{}", layout);
+                } else {
+                    prop_assert_eq!(back.text, expected, "{}", layout);
+                }
             }
         }
     }

@@ -30,6 +30,10 @@ const RECENT: usize = 256;
 /// table. Justified lines in narrow columns have gaps of up to 0.93.
 const CELL_GAP: f32 = 1.0;
 
+/// The deepest indent of a paragraph's first line, in font sizes: half an inch at 9
+/// points.
+const INDENT: f32 = 4.0;
+
 /// Text shown in 1 font, or a space the layout implies.
 #[derive(Clone, Debug)]
 pub enum Piece {
@@ -79,12 +83,13 @@ pub struct Place {
 
 impl Place {
     /// Whether a line at `next` may go on with the last word of this one: it starts
-    /// in the column of this line's last cell.
+    /// in the column of this line's last cell. A line of 1 cell may be indented.
     pub fn continues_at(&self, next: &Place) -> bool {
-        next.start < self.end
-            && self
-                .cell
-                .is_none_or(|cell| next.start > cell - 0.5 * self.em)
+        let left = match self.cell {
+            Some(cell) => cell - 0.5 * self.em,
+            None => self.start - INDENT * self.em,
+        };
+        (left..self.end).contains(&next.start)
     }
 }
 

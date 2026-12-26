@@ -421,6 +421,9 @@ fn rejoin_syllables(lines: impl Iterator<Item = (Line, Option<Place>)>) -> Vec<L
     out
 }
 
+/// Spaces typed to line up columns, which hide where the last one starts.
+const COLUMN_SPACES: &str = "   ";
+
 /// Moves the rest of the syllable `line` ends in from the start of `next`, and
 /// returns whether there was one.
 fn take_rest(line: &mut Line, next: &mut Line) -> bool {
@@ -435,7 +438,10 @@ fn take_rest(line: &mut Line, next: &mut Line) -> bool {
     else {
         return false;
     };
-    if layout != rest_layout || !inside_syllable(codes, rest, *layout) {
+    if layout != rest_layout
+        || codes.contains(COLUMN_SPACES)
+        || !inside_syllable(codes, rest, *layout)
+    {
         return false;
     }
     let whole = format!("{codes}{rest}");
@@ -549,6 +555,8 @@ mod tests {
         for lines in [
             [("PÀ£ÀßqÀ", nudi), ("£ÁqÀÄ", nudi)],
             [("PÀ£ ", nudi), ("À£Á", nudi)],
+            // ಮ and ಕ in columns made with spaces.
+            [("ªÀÄ    P", nudi), ("ÁUÀ", nudi)],
             // A zero between letters may be a typed ಂ, but it starts this line well.
             [("PÀ", nudi), ("0qÀ", nudi)],
             [("PÀ£", nudi), ("À£Á", Layout::NudiB)],

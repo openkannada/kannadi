@@ -6,7 +6,7 @@ use std::sync::OnceLock;
 use unicode_normalization::UnicodeNormalization;
 
 use crate::akshara::{aksharas, Akshara, AksharaKind, AA_YA};
-use crate::chars::{class, is_consonant, Class, VIRAMA, ZWJ, ZWNJ};
+use crate::chars::{class, is_consonant, Class, NUKTA, VIRAMA, ZWJ, ZWNJ};
 use crate::numerals::to_ascii_digit;
 
 use super::table::{file_name, rows, subscripts, Entry, Prefer};
@@ -145,9 +145,13 @@ fn settle_zwj<'t>(text: &'t str, glyphs: &Glyphs) -> Cow<'t, str> {
     }
     let mut chars: Vec<char> = text.chars().collect();
     for i in 1..chars.len().saturating_sub(2) {
+        let after_consonant = match chars[i - 1] {
+            NUKTA => i > 1 && is_consonant(chars[i - 2]),
+            c => is_consonant(c),
+        };
         let cluster = chars[i] == VIRAMA
             && chars[i + 1] == ZWJ
-            && is_consonant(chars[i - 1])
+            && after_consonant
             && glyphs.has_subscript(chars[i + 2]);
         if !cluster {
             continue;
@@ -681,7 +685,6 @@ impl Writer<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::chars::NUKTA;
     use crate::legacy::{nudi_to_unicode, to_unicode, Options};
 
     fn encode(text: &str) -> Vec<u8> {
@@ -981,6 +984,7 @@ mod tests {
             "ನೆದರ್\u{200D}ಲ್ಯಾಂಡ್ಸ್",
             "ರ್\u{200D}ಯಾಂಕ್",
             "ಪ್ರ್\u{200D}ಕ",
+            "ಆಫ಼್\u{200D}ನ",
         ] {
             let e = unicode_to_nudi(word);
             assert!(e.is_clean(), "{word}: {e:?}");
