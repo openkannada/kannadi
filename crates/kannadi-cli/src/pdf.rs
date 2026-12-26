@@ -57,7 +57,7 @@ fn convert_with_limit(
                         &location,
                         &mut report,
                     )),
-                    Part::Text(t) | Part::NoTable { text: t, .. } => text.push_str(t),
+                    Part::Text { text: t, .. } | Part::NoTable { text: t, .. } => text.push_str(t),
                 }
             }
             if line.unreadable > 0 {

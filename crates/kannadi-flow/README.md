@@ -14,8 +14,7 @@ for line in kannadi_flow::read(&bytes)?.lines(font_layout) {
                 let options = Options { kannada_digits, ..Options::default() };
                 print!("{}", to_unicode(&codes, layout, &options).text);
             }
-            Part::Text(text) => print!("{text}"),
-            Part::NoTable { text, .. } => print!("{text}"),
+            Part::Text { text, .. } | Part::NoTable { text, .. } => print!("{text}"),
         }
     }
     println!();

@@ -264,8 +264,11 @@ struct Parts {
 impl Parts {
     fn text(&mut self, text: &str) {
         match self.parts.last_mut() {
-            Some(Part::Text(last)) => last.push_str(text),
-            _ => self.parts.push(Part::Text(text.to_string())),
+            Some(Part::Text { text: last, .. }) => last.push_str(text),
+            _ => self.parts.push(Part::Text {
+                font: None,
+                text: text.to_string(),
+            }),
         }
     }
 

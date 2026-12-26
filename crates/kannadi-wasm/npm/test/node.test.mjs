@@ -51,6 +51,7 @@ test("reads .doc and RTF files as segments to convert or keep", () => {
   const word = kannadi.readWord(rtf);
   assert.deepEqual(word.texts, ["PÀ£ß 12", " Office"]);
   assert.deepEqual(word.layouts, ["nudi", ""]);
+  assert.deepEqual(word.fonts, ["", "Arial"]);
   assert.deepEqual(Array.from(word.kannadaDigits), [1, 0]);
   const options = new kannadi.NudiOptions();
   options.kannadaDigits = word.kannadaDigits[0] === 1;
