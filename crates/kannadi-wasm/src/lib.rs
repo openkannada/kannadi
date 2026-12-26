@@ -159,6 +159,18 @@ pub fn is_unicode(text: &str, layout: &str) -> Result<bool, JsError> {
     Ok(legacy::is_unicode(text, layout.parse()?))
 }
 
+/// Offsets in legacy `text` where a syllable or other character starts, ascending.
+/// Text cut only there converts piece by piece the same way as whole, which keeps a
+/// syllable together when it is drawn in 2 elements. See [`legacy::syllable_starts`].
+#[wasm_bindgen(js_name = syllableStarts)]
+pub fn syllable_starts(text: &str, layout: &str) -> Result<Vec<u32>, JsError> {
+    let mut cursor = Utf16Cursor::new(text);
+    Ok(legacy::syllable_starts(text, layout.parse()?)
+        .into_iter()
+        .map(|start| cursor.at(start))
+        .collect())
+}
+
 fn convert(text: &str, layout: legacy::Layout, options: &NudiOptions) -> Conversion {
     let converted = legacy::to_unicode(text, layout, &(*options).into());
 
@@ -796,6 +808,12 @@ mod tests {
         assert_eq!(c.text(), "ಕ \u{F5}");
         assert_eq!(c.unknown(), [1, 4]);
         assert_eq!(c.unknown_in_text(), [2]);
+    }
+
+    #[test]
+    fn syllable_starts_are_utf16() {
+        // An emoji, which is 2 units, then ಕನ್ನಡ.
+        assert_eq!(syllable_starts("😀PÀ£ÀßqÀ", "nudi").unwrap(), [0, 2, 4, 7]);
     }
 
     #[test]

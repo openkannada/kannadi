@@ -1,8 +1,8 @@
 //! Legacy Kannada font text to and from Unicode.
 //!
 //! Before Unicode, Kannada was typed in fonts that draw Kannada shapes at Latin-1
-//! code points. Each family of fonts has its own glyph layout, a [`Layout`]. Nudi
-//! (up to version 5) and Baraha's ANSI fonts (BRH Kannada and others) share 1.
+//! code points. Each family of fonts has its own glyph layout, a [`Layout`]. The
+//! ANSI fonts of Nudi and Baraha (Nudi 01 e, BRH Kannada and others) share 1.
 //! Text in those fonts reads as `PÀ£ÀßqÀ` until it is converted.
 //!
 //! Glyphs are stored in drawing order: a subscript consonant comes after its
@@ -23,7 +23,10 @@ pub use decode::{
     Options, Unknown,
 };
 pub use encode::{from_unicode, unicode_to_nudi, Encoding, Unencodable};
-pub use fonts::{draws_kannada_digits, font_layout, is_legacy_font};
+pub use fonts::{
+    draws_kannada_digits, font_layout, is_legacy_font, nudi_font_with_digits, nudi_legacy_font,
+    nudi_unicode_font,
+};
 
 use std::fmt;
 use std::str::FromStr;

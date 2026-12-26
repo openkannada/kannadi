@@ -1,7 +1,7 @@
 //! Walks a page's content and collects its text as lines of pieces, each piece in
 //! 1 font.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
 
 use anyhow::{Context, Result};
@@ -21,6 +21,18 @@ const MAX_FORM_DEPTH: usize = 8;
 /// The most operations 1 page may run, counting each time a form is drawn, so
 /// forms that draw each other many times cannot hang the reader.
 const MAX_OPERATIONS: usize = 1_000_000;
+
+/// How many of the last strings a new one is compared with, to find copies. A
+/// phrase of a page is seldom drawn in more.
+const RECENT: usize = 256;
+
+/// The widest gap between words, in font sizes. A wider one is between 2 cells of a
+/// table. Justified lines in narrow columns have gaps of up to 0.93.
+const CELL_GAP: f32 = 1.0;
+
+/// The deepest indent of a paragraph's first line, in font sizes: half an inch at 9
+/// points.
+const INDENT: f32 = 4.0;
 
 /// Text shown in 1 font, or a space the layout implies.
 #[derive(Clone, Debug)]
@@ -50,11 +62,35 @@ pub type Line = Vec<Piece>;
 /// A page's text, and how many strings were drawn in fonts the page does not define.
 pub struct Page {
     pub lines: Vec<Line>,
-    /// For each line, where the baseline of its first string lies across the
-    /// direction the text runs, the page's y for upright text; `None` for a line
-    /// with no string.
-    pub starts: Vec<Option<f32>>,
+    /// Where each line lies; `None` for a line with no string.
+    pub places: Vec<Option<Place>>,
     pub lost: usize,
+}
+
+/// Where a line lies on the page, in the order it is drawn. `baseline` is measured
+/// across the direction its text runs, the page's y for upright text, and the other
+/// positions along it.
+#[derive(Clone, Copy)]
+pub struct Place {
+    pub baseline: f32,
+    pub start: f32,
+    /// Where the last cell starts, in a line drawn in several.
+    pub cell: Option<f32>,
+    pub end: f32,
+    /// The font size of the last string.
+    pub em: f32,
+}
+
+impl Place {
+    /// Whether a line at `next` may go on with the last word of this one: it starts
+    /// in the column of this line's last cell. A line of 1 cell may be indented.
+    pub fn continues_at(&self, next: &Place) -> bool {
+        let left = match self.cell {
+            Some(cell) => cell - 0.5 * self.em,
+            None => self.start - INDENT * self.em,
+        };
+        (left..self.end).contains(&next.start)
+    }
 }
 
 /// Reads 1 page whose content streams decompress to at most `limit` bytes.
@@ -84,9 +120,11 @@ pub fn read_page(
         lines: vec![Vec::new()],
         pen: Pen::default(),
         current: None,
-        last_string: None,
+        recent: VecDeque::new(),
+        copying: false,
+        held_gap: false,
         saved: Vec::new(),
-        starts: Vec::new(),
+        places: Vec::new(),
         lost: 0,
         operations_left: MAX_OPERATIONS,
         marked: Vec::new(),
@@ -95,10 +133,14 @@ pub fn read_page(
     };
     let content = Content::decode(&content).context("reading the page's content")?;
     reader.walk(&content.operations, &resources, 0)?;
-    reader.starts.resize(reader.lines.len(), None);
+    // A copy drawn after the page's last text starts a line and adds nothing to it.
+    if reader.lines.len() > 1 && reader.lines.last().is_some_and(Vec::is_empty) {
+        reader.lines.pop();
+    }
+    reader.places.resize(reader.lines.len(), None);
     Ok(Page {
         lines: reader.lines,
-        starts: reader.starts,
+        places: reader.places,
         lost: reader.lost,
     })
 }
@@ -357,6 +399,13 @@ impl Pen {
         )
     }
 
+    /// Where the pen is on the page, along the direction text runs in.
+    fn along(&self) -> f32 {
+        let ((dx, dy), _) = self.baseline();
+        let (x, y, _) = self.page_point();
+        dx * x + dy * y
+    }
+
     /// Whether a string starting here leaves a word gap after the last one.
     fn gap(&self) -> bool {
         self.end.is_some_and(|end| self.x - end > 0.2 * self.em())
@@ -407,11 +456,16 @@ struct PageReader<'d, 'f> {
     lines: Vec<Line>,
     pen: Pen,
     current: Option<&'d Dictionary>,
-    /// The last string shown: its font, bytes and start on the page.
-    last_string: Option<(usize, Vec<u8>, f32, f32)>,
+    /// The last strings shown, up to [`RECENT`]: each one's font, bytes and start
+    /// on the page.
+    recent: VecDeque<(usize, Vec<u8>, f32, f32)>,
+    /// The last string was a copy that was left out.
+    copying: bool,
+    /// A word gap follows the copy, and is kept if the next string is not one too.
+    held_gap: bool,
     saved: Vec<State<'d>>,
-    /// By line: the baseline of the line's first string.
-    starts: Vec<Option<f32>>,
+    /// By line.
+    places: Vec<Option<Place>>,
     lost: usize,
     operations_left: usize,
     /// Open marked-content sequences, each true if it began an `/ActualText`
@@ -620,6 +674,7 @@ impl<'d> PageReader<'d, '_> {
             }
         }
         self.pen.end = None;
+        self.held_gap = false;
     }
 
     /// A named entry in a resource category, such as a font, from the innermost
@@ -707,18 +762,25 @@ impl<'d> PageReader<'d, '_> {
             match item {
                 Shown::Adjust(n) => {
                     if n < -200.0 {
-                        self.push(Piece::Space, index);
+                        if self.copying {
+                            self.held_gap = true;
+                        } else {
+                            self.push(Piece::Space, index);
+                        }
                     }
                     self.pen.advance(-n);
                 }
                 Shown::Bytes(bytes) => {
-                    if self.overprints(index, bytes) {
+                    self.copying = self.overprints(index, bytes, widths.advance(bytes));
+                    let held_gap = std::mem::take(&mut self.held_gap);
+                    if self.copying {
                         self.pen.advance_string(&widths, bytes);
                         continue;
                     }
-                    if self.pen.gap() {
+                    if self.pen.gap() || held_gap && !self.ends_with_space() {
                         self.push(Piece::Space, index);
                     }
+                    let start = self.pen.along();
                     let font = self.page_font(dict);
                     let raw = font.raw(bytes);
                     let mapped = font.cmap.as_ref().map(|m| m.decode(bytes));
@@ -734,35 +796,72 @@ impl<'d> PageReader<'d, '_> {
                         index,
                     );
                     self.pen.advance_string(&widths, bytes);
+                    self.place(start);
                 }
             }
         }
     }
 
-    /// Whether `bytes` repeat the last string in the same font, starting within a
+    /// Whether `bytes` repeat a recent string in the same font, starting within a
     /// tenth of the font size of it: the copies some PDF makers draw, a little
-    /// apart, to make text look bold.
-    fn overprints(&mut self, font: usize, bytes: &[u8]) -> bool {
+    /// apart, to make text look bold. A copy may be a whole phrase drawn in many
+    /// strings. A string with no `width` leaves the pen where it was, so outside a
+    /// copy it is compared with the last string only.
+    fn overprints(&mut self, font: usize, bytes: &[u8], width: f32) -> bool {
         let (x, y, em) = self.pen.page_point();
-        let repeat = self.last_string.as_ref().is_some_and(|(f, b, px, py)| {
-            *f == font && b == bytes && (x - px).abs().max((y - py).abs()) < 0.1 * em
-        });
+        let compared = if width > 0.0 || self.copying {
+            RECENT
+        } else {
+            1
+        };
+        let repeat = self
+            .recent
+            .iter()
+            .rev()
+            .take(compared)
+            .any(|(f, b, px, py)| {
+                (x - px).abs().max((y - py).abs()) < 0.1 * em && *f == font && b == bytes
+            });
         if !repeat && !bytes.is_empty() {
-            self.last_string = Some((font, bytes.to_vec(), x, y));
+            if self.recent.len() == RECENT {
+                self.recent.pop_front();
+            }
+            self.recent.push_back((font, bytes.to_vec(), x, y));
         }
         repeat
+    }
+
+    fn ends_with_space(&self) -> bool {
+        match self.lines.last().and_then(|l| l.last()) {
+            Some(Piece::Text { raw, .. }) => raw.ends_with(' '),
+            last => matches!(last, Some(Piece::Space)),
+        }
+    }
+
+    /// Extends the line's place by the string that starts at `start` and ends at the
+    /// pen.
+    fn place(&mut self, start: f32) {
+        let line = self.lines.len().saturating_sub(1);
+        if self.places.len() <= line {
+            self.places.resize(line + 1, None);
+        }
+        let (end, em) = (self.pen.along(), self.pen.page_point().2);
+        let place = self.places[line].get_or_insert(Place {
+            baseline: self.pen.baseline().1,
+            start,
+            cell: None,
+            end: start,
+            em,
+        });
+        if (start - place.end).abs() > CELL_GAP * em {
+            place.cell = Some(start);
+        }
+        (place.end, place.em) = (end, em);
     }
 
     fn push(&mut self, piece: Piece, font: usize) {
         if matches!(piece, Piece::Space) {
             self.fonts.add_text(font, " ", Some(" "));
-        } else {
-            let line = self.lines.len().saturating_sub(1);
-            if self.starts.len() <= line {
-                self.starts.resize(line + 1, None);
-            }
-            let y = self.pen.baseline().1;
-            self.starts[line].get_or_insert(y);
         }
         if let Some(line) = self.lines.last_mut() {
             line.push(piece);

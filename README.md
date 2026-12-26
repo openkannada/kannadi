@@ -52,12 +52,14 @@ Each unknown glyph and malformed syllable is kept in the text and listed in the 
 
 | Layout | Fonts | To Unicode | From Unicode |
 |---|---|---|---|
-| Nudi | Nudi 01 e to Nudi 05 k, Nudi Akshara, Baraha's BRH fonts | library, command line, editor | library, command line, editor |
+| Nudi | The older Nudi fonts (Nudi 01 e to Nudi 28 k, Nudi Akshara, web, vedic and kvk), Baraha's BRH fonts | library, command line, editor | library, command line, editor |
 | Nudi B-Akshara | NudiB-Akshar, in budget and Assembly papers | library, command line, editor | library |
 | Kan-Eng | Kan-EngPraja, Kan-EngDeepa and the other Kan-Eng fonts | library, command line, editor | library |
 | Akruti | AkrutiKndPadma and its weights; LangscapeKndPadmini, LLPad and SKPadmini with `--legacy-font` | library, command line, editor | library |
 | Shree-Lipi | Shree-Kan-0850 | library, command line, editor | library |
 | Shree-Lipi 7 | SHREE-KAN7-0850 and SHREE-KAN7-Shreenidhi-0850, in state school exam papers | library, command line, editor | library |
+
+Nudi 6.0 and later type Unicode, in the NudiUni fonts, as Windows does in Tunga. So Nudi 4 to Nudi 6 is `to-unicode`, and Nudi 6 or Tunga to Nudi 4 is `to-nudi`.
 
 PDF, DOC and RTF files convert to Unicode text. [docs/other-layouts.md](https://github.com/openkannada/kannadi/blob/main/docs/other-layouts.md) lists the fonts that need more public documents before they get a table.
 

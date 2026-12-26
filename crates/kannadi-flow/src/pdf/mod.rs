@@ -37,7 +37,7 @@ use lopdf::{Document, Object};
 
 use crate::Part;
 use fonts::{from_acrobat_copy, from_map, Fonts, Source, Verdict};
-use reader::{read_page, Piece};
+use reader::{read_page, Piece, Place};
 
 /// The layout of a font name, or `None` for a font that is not legacy.
 type FontLayout<'a> = &'a dyn Fn(&str) -> Option<Layout>;
@@ -182,7 +182,7 @@ pub fn read_with_limit(bytes: &[u8], layout: FontLayout, page_limit: usize) -> R
                     number,
                     reader::Page {
                         lines: Vec::new(),
-                        starts: Vec::new(),
+                        places: Vec::new(),
                         lost: 0,
                     },
                 ));
@@ -198,17 +198,17 @@ pub fn read_with_limit(bytes: &[u8], layout: FontLayout, page_limit: usize) -> R
     let pages = pages
         .into_iter()
         .map(|(number, page)| {
-            let paragraphs = paragraph_starts(&page.starts);
-            let lines = page
-                .lines
-                .iter()
-                .zip(paragraphs)
-                .map(|(line, starts_paragraph)| Line {
-                    starts_paragraph,
-                    ..builder.build(line)
-                })
-                .collect();
-            Page { number, lines }
+            let baselines: Vec<Option<f32>> =
+                page.places.iter().map(|p| p.map(|p| p.baseline)).collect();
+            let lines = page.lines.iter().zip(paragraph_starts(&baselines));
+            let lines = lines.map(|(line, starts_paragraph)| Line {
+                starts_paragraph,
+                ..builder.build(line)
+            });
+            Page {
+                number,
+                lines: rejoin_syllables(lines.zip(page.places)),
+            }
         })
         .collect();
     Ok(Pdf { pages, problems })
@@ -405,6 +405,59 @@ impl LineBuilder<'_> {
     }
 }
 
+/// Moves the rest of a syllable that wraps onto the next line back to the line it
+/// starts on, when the next line starts in the same column. Word and InDesign take
+/// glyph codes for Latin letters, so they break a long word anywhere.
+fn rejoin_syllables(lines: impl Iterator<Item = (Line, Option<Place>)>) -> Vec<Line> {
+    let mut out: Vec<Line> = Vec::new();
+    let mut last: Option<Place> = None;
+    for (mut line, place) in lines {
+        let wraps = matches!((last, place), (Some(l), Some(p)) if l.continues_at(&p));
+        last = place;
+        if wraps && out.last_mut().is_some_and(|l| take_rest(l, &mut line)) && line.parts.is_empty()
+        {
+            continue;
+        }
+        out.push(line);
+    }
+    out
+}
+
+/// Spaces typed to line up columns, which hide where the last one starts.
+const COLUMN_SPACES: &str = "   ";
+
+/// Moves the rest of the syllable `line` ends in from the start of `next`, and
+/// returns whether there was one.
+fn take_rest(line: &mut Line, next: &mut Line) -> bool {
+    let (
+        Some(Part::Legacy { codes, layout, .. }),
+        Some(Part::Legacy {
+            codes: rest,
+            layout: rest_layout,
+            ..
+        }),
+    ) = (line.parts.last_mut(), next.parts.first_mut())
+    else {
+        return false;
+    };
+    if layout != rest_layout
+        || codes.contains(COLUMN_SPACES)
+        || !inside_syllable(codes, rest, *layout)
+    {
+        return false;
+    }
+    let whole = format!("{codes}{rest}");
+    let end = syllable_starts(&whole, *layout)
+        .into_iter()
+        .find(|&start| start >= codes.len())
+        .map_or(rest.len(), |start| start - codes.len());
+    codes.extend(rest.drain(..end));
+    if rest.trim().is_empty() {
+        next.parts.remove(0);
+    }
+    true
+}
+
 /// Whether a gap the page leaves between `legacy` and `next` falls inside a
 /// syllable: a space there would leave more problems than none, as before a sign
 /// or subscript. Only the last 2 syllables of `legacy` are converted again, since
@@ -447,6 +500,71 @@ mod tests {
             paragraph_starts(&starts),
             [false, false, false, true, false, false, false, false, true, false]
         );
+    }
+
+    fn legacy_line(codes: &str, layout: Layout) -> Line {
+        Line {
+            parts: vec![Part::Legacy {
+                codes: codes.to_string(),
+                layout,
+                kannada_digits: false,
+            }],
+            ..Line::default()
+        }
+    }
+
+    fn rejoined(lines: &[(&str, Layout)]) -> Vec<String> {
+        let place = Place {
+            baseline: 700.0,
+            start: 72.0,
+            cell: None,
+            end: 200.0,
+            em: 12.0,
+        };
+        let lines = lines.iter().map(|&(c, l)| (legacy_line(c, l), Some(place)));
+        let lines = rejoin_syllables(lines);
+        let codes = |l: &Line| match &l.parts[..] {
+            [Part::Legacy { codes, .. }] => codes.clone(),
+            other => panic!("{other:?}"),
+        };
+        lines.iter().map(codes).collect()
+    }
+
+    #[test]
+    fn a_syllable_wrapped_onto_the_next_line_goes_back_to_its_start() {
+        let nudi = Layout::Nudi;
+        // ಮೀಸಲಾತಿ, wrapped between ಲ (®) and ಾ (Á).
+        assert_eq!(
+            rejoined(&[("«ÄÃ¸À®", nudi), ("ÁwAiÀÄ", nudi)]),
+            ["«ÄÃ¸À®Á", "wAiÀÄ"]
+        );
+        // ಸರ್ಕಾರ, wrapped after the base of ಸ, and a line that is only a sign.
+        assert_eq!(
+            rejoined(&[("PÀ£À¸", nudi), ("ÀPÁðgÀ", nudi)]),
+            ["PÀ£À¸À", "PÁðgÀ"]
+        );
+        assert_eq!(
+            rejoined(&[("PÀ£", nudi), ("À", nudi), ("ßqÀ", nudi)]),
+            ["PÀ£Àß", "qÀ"]
+        );
+        // A sign and a space, as at the end of a table cell.
+        assert_eq!(rejoined(&[("PÀ£", nudi), ("À ", nudi)]), ["PÀ£À"]);
+    }
+
+    #[test]
+    fn lines_that_end_with_a_whole_syllable_or_a_space_stay_as_they_are() {
+        let nudi = Layout::Nudi;
+        for lines in [
+            [("PÀ£ÀßqÀ", nudi), ("£ÁqÀÄ", nudi)],
+            [("PÀ£ ", nudi), ("À£Á", nudi)],
+            // ಮ and ಕ in columns made with spaces.
+            [("ªÀÄ    P", nudi), ("ÁUÀ", nudi)],
+            // A zero between letters may be a typed ಂ, but it starts this line well.
+            [("PÀ", nudi), ("0qÀ", nudi)],
+            [("PÀ£", nudi), ("À£Á", Layout::NudiB)],
+        ] {
+            assert_eq!(rejoined(&lines), lines.map(|(c, _)| c.to_string()));
+        }
     }
 
     #[test]

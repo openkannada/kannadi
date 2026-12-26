@@ -194,6 +194,40 @@ fn html_round_trips_through_nudi() {
 }
 
 #[test]
+fn nudi_6_pages_go_to_nudi_4_and_back_in_the_same_design() {
+    let tmp = tempfile::tempdir().unwrap();
+    let page =
+        "<p style=\"font-family:NudiUni05e\">ಕನ್ನಡ</p><p style=\"font-family:Tunga\">ನಾಡು</p>";
+    std::fs::write(tmp.path().join("p.html"), page).unwrap();
+    let read = |path: &str| std::fs::read_to_string(tmp.path().join(path)).unwrap();
+    let ok = |args: &[&str]| {
+        let run = kannadi(args, tmp.path());
+        assert_eq!(run.status.code(), Some(0), "{run:?}");
+    };
+
+    ok(&["to-nudi", "p.html", "--out", "nudi", "--strict"]);
+    let nudi = read("nudi/p.html");
+    assert!(
+        nudi.contains("font-family:'Nudi 05 e'\">PÀ£ÀßqÀ<"),
+        "{nudi}"
+    );
+    assert!(nudi.contains("font-family:'Nudi 01 e'\">£ÁqÀÄ<"), "{nudi}");
+
+    ok(&["to-nudi", "p.html", "--out", "one", "--font", "Nudi 03 e"]);
+    assert_eq!(read("one/p.html").matches("'Nudi 03 e'").count(), 2);
+
+    ok(&["to-unicode", "nudi/p.html", "--out", "back", "--nudi-uni"]);
+    let back = read("back/p.html");
+    assert!(back.contains("font-family:'NudiUni05e'\">ಕನ್ನಡ<"), "{back}");
+    ok(&["to-unicode", "nudi/p.html", "--out", "plain"]);
+    let plain = read("plain/p.html");
+    assert!(
+        plain.contains("font-family:'Noto Sans Kannada'\">ಕನ್ನಡ<"),
+        "{plain}"
+    );
+}
+
+#[test]
 fn unicode_pdfs_from_chrome_read_whole() {
     let fixtures = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures");
     let expected = "ನಮಸ್ಕಾರ, ಕನ್ನಡ ನಾಡು ನುಡಿ.\n\
@@ -398,7 +432,7 @@ fn help_names_the_exit_statuses_and_version_prints_the_package_version() {
     assert!(long.contains("[default: \"Noto Sans Kannada\"]"), "{long}");
     let nudi =
         String::from_utf8_lossy(&kannadi(&["to-nudi", "--help"], tmp.path()).stdout).into_owned();
-    assert!(nudi.contains("[default: \"Nudi 01 e\"]"), "{nudi}");
+    assert!(nudi.contains("other text takes Nudi 01 e"), "{nudi}");
     assert!(!nudi.contains("--layout"), "{nudi}");
     for (args, name) in [
         (&["--version"][..], "kannadi"),

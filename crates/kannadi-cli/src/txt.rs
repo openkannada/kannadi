@@ -13,7 +13,7 @@ pub fn convert_file(bytes: &[u8], settings: &Settings) -> Result<(Vec<u8>, Repor
     let text = read_text(bytes, settings.direction)?;
     let converted = match settings.direction {
         Direction::ToUnicode(_) => to_unicode_by_line(&text, settings),
-        Direction::ToNudi => convert(&text, settings.text_layout, settings),
+        Direction::ToNudi => convert(&text, settings.text_layout, settings.direction),
     };
     let rows = converted
         .issues
@@ -55,7 +55,7 @@ fn to_unicode_by_line(text: &str, settings: &Settings) -> Converted {
     if runs.len() <= 1 {
         return match runs.first() {
             Some((true, ..)) => keep(text),
-            _ => convert(text, layout, settings),
+            _ => convert(text, layout, settings.direction),
         };
     }
     let mut out = Converted {
@@ -68,7 +68,7 @@ fn to_unicode_by_line(text: &str, settings: &Settings) -> Converted {
         let done = if unicode {
             keep(part)
         } else {
-            convert(part, layout, settings)
+            convert(part, layout, settings.direction)
         };
         out.text.push_str(&done.text);
         out.issues.extend(done.issues.into_iter().map(|mut issue| {

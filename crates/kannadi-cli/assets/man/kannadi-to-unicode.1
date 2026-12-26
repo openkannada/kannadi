@@ -4,7 +4,7 @@
 .SH NAME
 kannadi\-to\-unicode \- Convert documents in legacy Kannada fonts to Unicode
 .SH SYNOPSIS
-\fBkannadi to\-unicode\fR [\fB\-\-strict\fR] [\fB\-\-layout\fR] [\fB\-\-kannada\-digits\fR] [\fB\-\-keep\-zeros\fR] [\fB\-\-font\fR] [\fB\-\-legacy\-font\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] <\fB\-o\fR|\fB\-\-out\fR> <\fIINPUTS\fR> 
+\fBkannadi to\-unicode\fR [\fB\-\-strict\fR] [\fB\-\-layout\fR] [\fB\-\-kannada\-digits\fR] [\fB\-\-keep\-zeros\fR] [\fB\-\-font\fR] [\fB\-\-nudi\-uni\fR] [\fB\-\-legacy\-font\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] <\fB\-o\fR|\fB\-\-out\fR> <\fIINPUTS\fR> 
 .SH DESCRIPTION
 Convert documents in legacy Kannada fonts to Unicode
 .PP
@@ -46,6 +46,9 @@ Keep a zero typed between letters as a digit; by default it becomes ಂ
 .TP
 \fB\-\-font\fR \fI<NAME>\fR [default: Noto Sans Kannada]
 Font to set converted text in, in HTML and DOCX files
+.TP
+\fB\-\-nudi\-uni\fR
+Set text from Nudi 01 to Nudi 20 in the Unicode Nudi font of the same number, such as NudiUni05e for Nudi 05 e, in HTML and DOCX files. Other text takes \-\-font
 .TP
 \fB\-\-legacy\-font\fR \fI<NAME[=LAYOUT]>\fR
 Treat this font as a legacy font too, in the layout after `=` ("My Font=akruti") or else the \-\-layout one. Repeat for more fonts

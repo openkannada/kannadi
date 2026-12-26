@@ -267,7 +267,7 @@ _kannadi() {
             return 0
             ;;
         kannadi__subcmd__to__subcmd__unicode)
-            opts="-o -h -V --out --strict --layout --kannada-digits --keep-zeros --font --legacy-font --help --version"
+            opts="-o -h -V --out --strict --layout --kannada-digits --keep-zeros --font --nudi-uni --legacy-font --help --version"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
