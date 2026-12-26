@@ -95,7 +95,7 @@ impl Encoding {
 
 /// Converts text typed in a legacy font with the given layout to Unicode Kannada.
 ///
-/// Layouts: "nudi" (also "baraha"), "akruti", "shree-lipi", "nudi-b" and "kan-eng".
+/// Layouts: "nudi" (also "baraha"), "akruti", "shree-lipi", "shree-lipi-7", "nudi-b" and "kan-eng".
 #[pyfunction]
 #[pyo3(signature = (text, layout = "nudi", *, kannada_digits = false, zero_as_anusvara = true))]
 fn to_unicode(

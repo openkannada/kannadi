@@ -53,7 +53,7 @@ assert!(converted.unknown.is_empty());
 
 Run `cargo run --example nudi -- file.txt` to convert a Windows-1252 text file.
 
-Other layouts go through `legacy::to_unicode` and `legacy::from_unicode` with a `Layout`. `Layout::Akruti` covers AkrutiKndPadma and its weights, used in Karnataka Acts of 2001 to 2003, `Layout::ShreeLipi` covers Shree-Kan-0850, used by the Udayavani newspaper's web pages, `Layout::NudiB` covers Nudi B-Akshara, the bilingual Nudi font of Karnataka budget and Assembly papers, and `Layout::KanEng` covers the bilingual Kan-Eng fonts, such as Kan-EngPraja and Kan-EngDeepa, of Karnataka budget papers of 2002 to 2014:
+Other layouts go through `legacy::to_unicode` and `legacy::from_unicode` with a `Layout`. `Layout::Akruti` covers AkrutiKndPadma and its weights, used in Karnataka Acts of 2001 to 2003, `Layout::ShreeLipi` covers Shree-Kan-0850, used by the Udayavani newspaper's web pages, `Layout::ShreeLipi7` covers SHREE-KAN7-0850 and SHREE-KAN7-Shreenidhi-0850, used by the state school exam board, `Layout::NudiB` covers Nudi B-Akshara, the bilingual Nudi font of Karnataka budget and Assembly papers, and `Layout::KanEng` covers the bilingual Kan-Eng fonts, such as Kan-EngPraja and Kan-EngDeepa, of Karnataka budget papers of 2002 to 2014:
 
 ```rust
 use kannadi::legacy::{to_unicode, Layout, Options};
@@ -62,7 +62,7 @@ let converted = to_unicode("dâ}â", Layout::Akruti, &Options::default());
 assert_eq!(converted.text, "ಕನ");
 ```
 
-The Akruti table was derived from the fonts embedded in public PDFs and checked against the pages; [docs/akruti.md](akruti.md) has the method and results. The Shree-Lipi table was derived from the font Udayavani served with its pages and checked against them; [docs/shree-lipi.md](shree-lipi.md#the-shree-lipi-table) has the method and results. The Nudi B-Akshara table was derived from the fonts embedded in budget and Assembly PDFs; [docs/nudi-b.md](nudi-b.md) has the method and results. The Kan-Eng table was derived from the fonts embedded in budget PDFs; [docs/kan-eng.md](kan-eng.md) has the method and results. The command-line tool reads these layouts too. So does the editor page: by font name in DOCX and HTML files, and otherwise (pasted text, text files, HTML with no font, the Convert button) in the layout that converts best, chosen by `legacy::best_layout` once for all such text in a paste, a file or a selection.
+The Akruti table was derived from the fonts embedded in public PDFs and checked against the pages; [docs/akruti.md](akruti.md) has the method and results. The Shree-Lipi table was derived from the font Udayavani served with its pages and checked against them; [docs/shree-lipi.md](shree-lipi.md#the-shree-lipi-table) has the method and results, and those of [Shree-Lipi 7](shree-lipi.md#shree-lipi-7). The Nudi B-Akshara table was derived from the fonts embedded in budget and Assembly PDFs; [docs/nudi-b.md](nudi-b.md) has the method and results. The Kan-Eng table was derived from the fonts embedded in budget PDFs; [docs/kan-eng.md](kan-eng.md) has the method and results. The command-line tool reads these layouts too. So does the editor page: by font name in DOCX and HTML files, and otherwise (pasted text, text files, HTML with no font, the Convert button) in the layout that converts best, chosen by `legacy::best_layout` once for all such text in a paste, a file or a selection.
 
 `legacy::unicode_to_nudi` goes the other way, for documents that must still be printed in a legacy font:
 

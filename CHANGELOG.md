@@ -4,6 +4,7 @@
 
 ### Added
 
+- Shree-Lipi 7, `Layout::ShreeLipi7` and `shree-lipi-7`: text in SHREE-KAN7-0850 and SHREE-KAN7-Shreenidhi-0850, which Karnataka's school exam board uses for its SSLC papers. These fonts moved ಧಿ, ಫ, ್ಫ and ್ತ್ರ from their codes in Shree-Kan-0850. The fonts were known as legacy fonts with no table, so 22 papers of 2021 to 2024 gave no Kannada; they now give 122,752 Kannada characters with 18 unknown glyphs and 3 malformed syllables. Some phrases in these PDFs are saved as pictures and are still missing.
 - `kannadi-flow`: `pdf::read`, the PDF reader moved out of `kannadi-cli` behind a new `pdf` feature. It gives each page's lines as legacy glyph codes with their layout and text to keep, marks where a paragraph starts by the gap above a line, lists the pages and fonts it left out, and refuses a PDF that needs a password to open. `kannadi to-unicode` reads PDFs through it, with output unchanged on 7 public PDFs and the test suite.
 - `kannadi-wasm`: `readPdf(bytes)`, behind the `pdf` feature, reads a PDF into the same segments as `readWord`, with an empty line between paragraphs and pages, and lists the pages, fonts and glyphs it could not read. It throws a plain message for a PDF that needs a password, has no text layer, or has no Kannada it can read. The feature takes the module from 696 KB to 1.3 MB, so a page can load that build only when a PDF is opened. Font encodings are read from tables kept in `kannadi-flow`: lopdf looks glyph names up in 1 function of 527 KB of WebAssembly, which Node 24 runs out of memory compiling.
 
@@ -18,6 +19,8 @@
 
 ### Fixed
 
+- PDF: where the ToUnicode map and the embedded TrueType font file give a glyph of a legacy font different codes, the font file's is used. Word 2010 writes maps for SHREE-KAN7-0850 that give 6 glyphs a code 2 too low, so ನ and ಪ came out as other letters.
+- Shree-Lipi: codes 5D (ಶ್ರಿ), 83 and 84 (ೃ and ೖ after a subscript), 94 (ಱ), F8 (್ಪ್ರ), FD (ಜ್ಞ) and BF E5 (ಯ್) are read. 5D, 84 and 94 came out as punctuation with no report. The encoder no longer writes ] and „ as themselves, since the font draws ಶ್ರಿ and ೖ there; it reports them as unencodable.
 - HTML and DOCX: ASCII digits in a font that draws them as Kannada digits, such as Nudi 01 k, become ೦ to ೯. They stayed ASCII.
 - `kannadi to-nudi` sets digits that show as Kannada in the `k` font and Latin ones in the `e` font, with `--font` too. In Nudi 01 e, Kannada digits showed as Latin digits.
 - Nudi vedic, Nudi kvk and Nudi web fonts, and the names Nudi-01, K-vanjre-10 and Sri04ethin inside older font files, are read as Nudi.

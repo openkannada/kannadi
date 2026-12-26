@@ -282,7 +282,7 @@ _kannadi() {
                     return 0
                     ;;
                 --layout)
-                    COMPREPLY=($(compgen -W "nudi akruti shree-lipi nudi-b kan-eng" -- "${cur}"))
+                    COMPREPLY=($(compgen -W "nudi akruti shree-lipi shree-lipi-7 nudi-b kan-eng" -- "${cur}"))
                     return 0
                     ;;
                 --font)

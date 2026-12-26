@@ -1,0 +1,51 @@
+# SPDX-FileCopyrightText: 2026 The Open Kannada Authors
+# SPDX-License-Identifier: MIT OR Apache-2.0
+#
+# Shree-Lipi 7 text, as in SHREE-KAN7-0850, with the expected Unicode.
+# Columns: glyph codes (hex, Windows-1252), expected Unicode, source.
+# The Kannada lines were written for this fixture and encoded with kannadi's own
+# Shree-Lipi 7 table (legacy::from_unicode). Then words were retyped by hand the way the
+# school board papers named in data/shree-lipi-7.tsv store them; the source column says
+# which glyph. Each line has a code that reads differently, or not at all, in the 2000
+# font's layout.
+#
+B1 DC C5 AB DD AE DC 20 CE 50 DC D2 50 DC C3 DC E1 20 B1 DC C4 E0 50 E6 D2 BF E1 20 41 98 50 DD C4 57 DC DA 57 E6 20 B1 DC F1 DC C5 20 9F C3 E6 A8 DC C3 DC E1 2E	ಪ್ರಧಾನ ಶಿಕ್ಷಕರು ಪರೀಕ್ಷೆಯ ಅಧಿಕಾರಿಗಳಿಗೆ ಪತ್ರ ಬರೆದರು.	written for kannadi
+CB 68 DD 6E AE DC A8 DC 20 B1 DC C5 CD E6 B0 57 E6 20 D3 DC C4 BF DE A8 DC 20 45 F1 DC A4 C3 DC 20 D3 DC C6 E3 23 E9 C4 50 85 20 42 CA DC E1 C9 2E	ವಿಜ್ಞಾನದ ಪ್ರಶ್ನೆಗೆ ಸರಿಯಾದ ಉತ್ತರ ಸಲ್ಫ್ಯೂರಿಕ್ ಆಮ್ಲ.	written for kannadi
+C3 E6 E7 F1 DC C3 DC E1 20 44 20 CA DC D0 DC EC 20 4A D9 E6 DB BF E1 20 B6 DC C6 20 B1 DC 76 E6 A8 DC C3 DC E1 2E	ರೈತರು ಈ ವರ್ಷ ಒಳ್ಳೆಯ ಫಲ ಪಡೆದರು.	written for kannadi
+CD DC D3 DC 8C 62 51 F1 E6 D5 BF E1 20 AE DC ED F1 DC C3 DC 20 41 CA DC C3 DC E1 20 B8 E6 E0 57 DC 20 57 DC E1 7C CA DD A8 DC C3 DC E1 2E	ಶಸ್ತ್ರಚಿಕಿತ್ಸೆಯ ನಂತರ ಅವರು ಬೇಗ ಗುಣವಾದರು.	written for kannadi; retyped: ್ತ್ರ as 1 glyph
+D3 DC CA DC DE 67 CD DD D3 DC 8C 20 CA DC E1 F1 DC E1 A4 20 41 A5 DC EC CD DD D3 DC 8C 20 47 C3 DC 76 DC E3 20 4B A8 DC B8 E6 E0 50 DC E1 2E	ಸಮಾಜಶಾಸ್ತ್ರ ಮತ್ತು ಅರ್ಥಶಾಸ್ತ್ರ ಎರಡೂ ಓದಬೇಕು.	written for kannadi; retyped: ್ತ್ರ as 1 glyph
+D3 DC ED 98 20 CA DC E1 F1 DC E1 A4 20 D3 DC CA DC DE D3 DC 20 B9 77 D4 20 9F C3 E6 C0 E1 C4 2E	ಸಂಧಿ ಮತ್ತು ಸಮಾಸ ಬಿಡಿಸಿ ಬರೆಯಿರಿ.	written for kannadi
+B1 DC C4 E0 50 E6 D2 BF E1 20 B6 DC C8 F1 DD ED CD DC 20 AE DD D9 E6 20 B8 E6 DA 57 E6 59 20 B1 DC C5 50 DC 6F CA DD 57 DC E1 F1 DC A4 A8 E6 2E	ಪರೀಕ್ಷೆಯ ಫಲಿತಾಂಶ ನಾಳೆ ಬೆಳಿಗ್ಗೆ ಪ್ರಕಟವಾಗುತ್ತದೆ.	written for kannadi
+41 D3 DC B3 83 CD DC C2 F1 E6 BF E1 20 AF CA DD C3 DC 4F E6 57 E6 20 41 AE E6 E0 50 DC 20 D3 DC E1 AB DD C3 DC 50 DC C3 DC E1 20 CD DC C5 CB E1 D4 A8 DC C3 DC E1 2C 20 CB 98 BF E1 AE DC E3 B0 20 F1 DC ED A8 DC C3 DC E1 2E	ಅಸ್ಪೃಶ್ಯತೆಯ ನಿವಾರಣೆಗೆ ಅನೇಕ ಸುಧಾರಕರು ಶ್ರಮಿಸಿದರು, ವಿಧಿಯನ್ನೂ ತಂದರು.	written for kannadi; retyped: ೃ after a subscript
+57 DD ED 98 E0 69 20 D3 DC F1 DC C2 20 CA DC E1 F1 DC E1 A4 20 41 D7 ED D3 E6 BF E1 20 A8 DD C4 20 F1 E6 E3 E0 C4 A8 DC C3 DC E1 2E	ಗಾಂಧೀಜಿ ಸತ್ಯ ಮತ್ತು ಅಹಿಂಸೆಯ ದಾರಿ ತೋರಿದರು.	written for kannadi
+CB A8 DC E1 C2 F1 DC F8 CA DD D6 DC A8 DC 20 41 CA DC 98 20 D6 E6 61 DD 63 A8 DC C3 E6 20 F1 DC ED A3 20 B9 D4 BF DE 57 DC E1 F1 DC A4 A8 E6 2E	ವಿದ್ಯುತ್ಪ್ರವಾಹದ ಅವಧಿ ಹೆಚ್ಚಾದರೆ ತಂತಿ ಬಿಸಿಯಾಗುತ್ತದೆ.	written for kannadi; retyped: ್ಪ್ರ as 1 glyph
+D3 DC CA DC EC FD AE DC 20 A3 C5 B1 DC A9 57 DC D9 DC E1 20 67 AE DC C4 57 E6 20 AF E0 A3 20 D6 E6 E0 D9 DC E1 CA DC 20 AF 98 2E	ಸರ್ವಜ್ಞನ ತ್ರಿಪದಿಗಳು ಜನರಿಗೆ ನೀತಿ ಹೇಳುವ ನಿಧಿ.	written for kannadi; retyped: ಜ್ಞ as 1 glyph
+5D E0 50 DC EA D0 DC A1 AE DC 20 50 DC A5 E6 BF E1 AE DC E1 B0 20 41 69 6A 20 CA DC E1 50 DC 52 DA 57 E6 20 41 98 50 DC 20 B2 C5 E0 A3 C0 E1 ED A8 DC 20 D6 E6 E0 DA A8 DC C3 DC E1 2E	ಶ್ರೀಕೃಷ್ಣನ ಕಥೆಯನ್ನು ಅಜ್ಜಿ ಮಕ್ಕಳಿಗೆ ಅಧಿಕ ಪ್ರೀತಿಯಿಂದ ಹೇಳಿದರು.	written for kannadi; retyped: ಶ್ರೀ from ಶ್ರಿ
+50 DD B5 20 F1 E6 E3 E0 6F A8 DC C8 C9 20 CA DC E1 D9 E6 20 61 E6 AE DD B0 58 20 B9 A9 AA A8 E6 2C 20 B8 E6 D9 E6 BF E1 E3 20 41 98 50 DC 2E	ಕಾಫಿ ತೋಟದಲ್ಲಿ ಮಳೆ ಚೆನ್ನಾಗಿ ಬಿದ್ದಿದೆ, ಬೆಳೆಯೂ ಅಧಿಕ.	written for kannadi
+CA E6 E1 E0 C7 E6 BE 84 20 CB D4 A4 E0 7C EC 20 CA DC E1 F1 DC E1 A4 20 5A AE DC B6 DC C6 20 50 DC ED 76 DC E1 D7 77 C0 E1 C4 2E	ಮೇಲ್ಮೈ ವಿಸ್ತೀರ್ಣ ಮತ್ತು ಘನಫಲ ಕಂಡುಹಿಡಿಯಿರಿ.	written for kannadi; retyped: ೖ after a subscript
+CD DC C4 E0 B6 DC C3 DC 20 F1 DC F1 DC A4 CC B1 DC A8 DC 57 DC D9 DC AE DC E1 B0 20 43 ED A9 57 DC E3 20 D6 DD 76 DC E1 F1 DD A4 C3 E6 2E	ಶರೀಫರ ತತ್ತ್ವಪದಗಳನ್ನು ಇಂದಿಗೂ ಹಾಡುತ್ತಾರೆ.	written for kannadi
+B1 DC C5 A3 AF 98 57 DC D9 DC E1 20 D3 DC BB E6 57 E6 20 D3 DC CA DC E1 BF E1 50 E6 52 20 D3 DC C4 BF DE 58 20 9F ED A8 DC C3 DC E1 2E	ಪ್ರತಿನಿಧಿಗಳು ಸಭೆಗೆ ಸಮಯಕ್ಕೆ ಸರಿಯಾಗಿ ಬಂದರು.	written for kannadi
+44 20 D3 DC E3 F1 DC C5 CA DC AE DC E1 B0 20 D3 DD 98 D4 2C 20 AE DC ED F1 DC C3 DC 20 45 A8 DD D6 DC C3 DC 4F E6 20 50 E6 E3 77 2E	ಈ ಸೂತ್ರವನ್ನು ಸಾಧಿಸಿ, ನಂತರ ಉದಾಹರಣೆ ಕೊಡಿ.	written for kannadi
+B6 E6 9F C5 CA DC C4 20 A3 ED 57 DC D9 DC C8 C9 20 CD DD C7 E6 BF E1 20 CA DD D1 EC 50 E6 E3 E0 F1 DC D5 CA DC 20 AE DC 76 E6 C0 E1 F1 DC E1 2E	ಫೆಬ್ರವರಿ ತಿಂಗಳಲ್ಲಿ ಶಾಲೆಯ ವಾರ್ಷಿಕೋತ್ಸವ ನಡೆಯಿತು.	written for kannadi
+F1 DD CA DC E1 C5 A8 DC 20 D3 DC C7 E6 23 E0 70 85 20 A8 DD C5 CA DC 7C 20 AF E0 C8 20 9F 7C A1 A8 DC E1 AA 2E	ತಾಮ್ರದ ಸಲ್ಫೇಟ್ ದ್ರಾವಣ ನೀಲಿ ಬಣ್ಣದ್ದು.	written for kannadi
+D4 8C E0 BF E1 C3 DC E1 20 D3 DD CC F1 DC ED F1 DC C5 E9 20 61 DC D9 DC CA DC DA BF E1 C8 C9 20 CA DC E1 E1 ED A9 A8 DC AA C3 DC E1 2E	ಸ್ತ್ರೀಯರು ಸ್ವಾತಂತ್ರ್ಯ ಚಳವಳಿಯಲ್ಲಿ ಮುಂದಿದ್ದರು.	written for kannadi; retyped: ್ತ್ರ as 1 glyph
+CA DC D3 DC 8C A8 DC 20 41 ED 57 DC 77 BF E1 C8 C9 20 D6 DC 9F BA A8 DC 20 C4 BF DE C0 E1 A3 20 43 A8 E6 2E	ವಸ್ತ್ರದ ಅಂಗಡಿಯಲ್ಲಿ ಹಬ್ಬದ ರಿಯಾಯಿತಿ ಇದೆ.	written for kannadi; retyped: ್ತ್ರ as 1 glyph
+CB AB DD AE DC D3 E8 AB DC A8 DC 20 CA DC E1 E1 ED A8 E6 20 B6 DC C6 50 DC 20 D6 DD 51 A8 DD AA C3 E6 2E	ವಿಧಾನಸೌಧದ ಮುಂದೆ ಫಲಕ ಹಾಕಿದ್ದಾರೆ.	written for kannadi
+AE DC CA DC E1 BE 20 46 C4 AE DC 20 50 E6 C3 E6 20 44 20 B8 DD C4 20 F1 DC E1 ED B9 20 50 E6 E3 E0 77 20 D6 DC C4 A8 DC 20 41 CA DC 98 20 50 DC 77 CA E6 E1 2E	ನಮ್ಮ ಊರಿನ ಕೆರೆ ಈ ಬಾರಿ ತುಂಬಿ ಕೋಡಿ ಹರಿದ ಅವಧಿ ಕಡಿಮೆ.	written for kannadi
+4C D0 DC 98 BF E1 AE DC E1 B0 20 46 6F A8 DC 20 AE DC ED F1 DC C3 DC 20 F1 E6 57 E6 A8 DC E1 50 E6 E3 DA DB 2E	ಔಷಧಿಯನ್ನು ಊಟದ ನಂತರ ತೆಗೆದುಕೊಳ್ಳಿ.	written for kannadi
+47 B6 85 20 47 ED 20 C3 E6 E0 77 C1 E3 A8 DC C8 C9 20 D6 DC D9 E6 BF E1 20 D6 DD 76 DC E1 57 DC D9 DC E1 20 9F C3 DC E1 F1 DC A4 CA E6 2E	ಎಫ್ ಎಂ ರೇಡಿಯೊದಲ್ಲಿ ಹಳೆಯ ಹಾಡುಗಳು ಬರುತ್ತವೆ.	written for kannadi
+49 A3 D6 DD D4 50 DC 20 5A 6F AE E6 57 DC D9 DC 20 41 CA DC 98 BF E1 AE DC E1 B0 20 50 DC C5 CA DC E1 CA DD 58 20 9F C3 E6 C0 E1 C4 2E	ಐತಿಹಾಸಿಕ ಘಟನೆಗಳ ಅವಧಿಯನ್ನು ಕ್ರಮವಾಗಿ ಬರೆಯಿರಿ.	written for kannadi
+4D E1 F1 DC E1 57 DC D9 DC 20 9F A8 DC C7 DD CA DC 4F E6 BF E1 AE DC E1 B0 20 B6 E6 E4 E0 70 E6 E3 E0 20 D3 DC D7 F1 DC 20 CB CA DC C4 D4 2E	ಋತುಗಳ ಬದಲಾವಣೆಯನ್ನು ಫೋಟೋ ಸಹಿತ ವಿವರಿಸಿ.	written for kannadi
+4A ED A8 DC E1 20 B6 DC E2 70 85 20 47 ED A8 DC C3 E6 20 D6 DC AE E6 B0 C3 DC 76 DC E1 20 43 ED 61 DC E1 2E	ಒಂದು ಫುಟ್ ಎಂದರೆ ಹನ್ನೆರಡು ಇಂಚು.	written for kannadi
+4B 6F A8 DC 20 D3 DC B3 AB E6 EC BF E1 C8 C9 20 B6 DD A3 CA DC DE 20 CA E6 E3 A8 DC C6 20 D3 DD A7 AE DC 20 B1 DC 76 E6 A8 DC D9 DC E1 2E	ಓಟದ ಸ್ಪರ್ಧೆಯಲ್ಲಿ ಫಾತಿಮಾ ಮೊದಲ ಸ್ಥಾನ ಪಡೆದಳು.	written for kannadi
+A8 DC E1 40 53 A8 DC C8 C9 C3 DC E1 CA DC CA DC C4 57 E6 20 AB E6 E7 BF E1 EC 20 D6 E6 E0 D9 DC E1 CA DC E2 A8 DC E1 20 41 F1 DC C2 98 50 DC 20 CA DC E1 E1 53 C2 2E	ದುಃಖದಲ್ಲಿರುವವರಿಗೆ ಧೈರ್ಯ ಹೇಳುವುದು ಅತ್ಯಧಿಕ ಮುಖ್ಯ.	written for kannadi
+50 DC EA F1 DC FD F1 E6 20 D3 DC C8 C9 D3 DC C6 E1 20 AF 98 20 D3 DC ED 57 DC C5 D7 D4 A8 DC C3 DC E1 2E	ಕೃತಜ್ಞತೆ ಸಲ್ಲಿಸಲು ನಿಧಿ ಸಂಗ್ರಹಿಸಿದರು.	written for kannadi; retyped: ಜ್ಞ as 1 glyph
+C3 DC 6B E1 C4 BF E1 20 AF E0 C3 DC E1 20 B6 DC D9 DC B6 DC D9 DC AE E6 20 D6 E6 E3 D9 E6 BF E1 E1 A3 A4 F1 DC E1 A4 2E	ಝರಿಯ ನೀರು ಫಳಫಳನೆ ಹೊಳೆಯುತ್ತಿತ್ತು.	written for kannadi
+73 DD 4F E6 BF E1 20 41 98 50 DD C4 20 A8 DC E3 C3 DC E1 20 D4 CC E0 50 DC C4 D4 A8 DC C3 DC E1 2E	ಠಾಣೆಯ ಅಧಿಕಾರಿ ದೂರು ಸ್ವೀಕರಿಸಿದರು.	written for kannadi
+79 DC CA DC E1 C3 DC E1 57 DC A8 DC 20 D3 DC A8 DC E1 AA 20 50 E6 E0 DA 20 CA DC E1 50 DC 52 D9 DC E1 20 B6 DC 50 DC 52 AE E6 20 AE DC 50 DC 52 C3 DC E1 2E	ಢಮರುಗದ ಸದ್ದು ಕೇಳಿ ಮಕ್ಕಳು ಫಕ್ಕನೆ ನಕ್ಕರು.	written for kannadi
+64 DC A3 C5 20 CA DC E1 C3 E6 F1 DC E1 20 D6 E6 E3 E0 A8 DC 20 CD DD D4 8C 57 DC D9 DC E1 20 CA DC E1 D9 E6 BF E1 C8 C9 20 AE E6 AE E6 A8 DC C3 DC E1 2E	ಛತ್ರಿ ಮರೆತು ಹೋದ ಶಾಸ್ತ್ರಿಗಳು ಮಳೆಯಲ್ಲಿ ನೆನೆದರು.	written for kannadi; retyped: ್ತ್ರ as 1 glyph
+53 57 E6 E3 E0 D9 DC 20 CD DD D3 DC 8C A8 DC 20 B1 DC E2 D3 DC A4 50 DC 20 57 DC C5 ED A5 DD C6 BF E1 A8 DC C8 C9 20 D4 57 DC E1 F1 DC A4 A8 E6 2E	ಖಗೋಳ ಶಾಸ್ತ್ರದ ಪುಸ್ತಕ ಗ್ರಂಥಾಲಯದಲ್ಲಿ ಸಿಗುತ್ತದೆ.	written for kannadi; retyped: ್ತ್ರ as 1 glyph
+45 D0 DC A1 F1 E6 BF E1 AE DC E1 B0 20 50 DD B1 DD 77 50 E6 E3 D9 DC DB C6 E1 20 41 98 50 DC 20 CD DC 51 A4 20 B8 E6 E0 50 DC E1 2E	ಉಷ್ಣತೆಯನ್ನು ಕಾಪಾಡಿಕೊಳ್ಳಲು ಅಧಿಕ ಶಕ್ತಿ ಬೇಕು.	written for kannadi
+44 57 DC 20 42 20 C3 DC B6 DC E2 A4 20 50 DC ED B1 DC AF 20 A8 E6 E3 76 DC 78 A8 DD 58 20 B8 E6 D9 E6 A9 A8 E6 2E	ಈಗ ಆ ರಫ್ತು ಕಂಪನಿ ದೊಡ್ಡದಾಗಿ ಬೆಳೆದಿದೆ.	written for kannadi
+50 DD BF E1 EC 50 DC C5 CA DC E1 A8 DC 20 CA E6 E7 CE D0 DC 72 E9 CA E6 E0 20 41 A8 DC C3 DC 20 CE D3 DC E1 A4 2C 20 CB B6 DC C6 F1 E6 20 50 DC 77 CA E6 E1 2E	ಕಾರ್ಯಕ್ರಮದ ವೈಶಿಷ್ಟ್ಯವೇ ಅದರ ಶಿಸ್ತು, ವಿಫಲತೆ ಕಡಿಮೆ.	written for kannadi
+45 DA A8 DC 20 D6 DC 7C CA DC AE DC E1 B0 20 73 E6 E0 CA DC 7E 20 43 6F E1 72 20 9F 77 78 BF E1 20 41 CA DC 98 20 C7 E6 50 DC 52 20 D6 DD 51 2E	ಉಳಿದ ಹಣವನ್ನು ಠೇವಣಿ ಇಟ್ಟು ಬಡ್ಡಿಯ ಅವಧಿ ಲೆಕ್ಕ ಹಾಕಿ.	written for kannadi

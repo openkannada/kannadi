@@ -41,6 +41,9 @@ pub enum Layout {
     Akruti,
     /// Shree-Lipi's Kannada fonts, such as Shree-Kan-0850.
     ShreeLipi,
+    /// Shree-Lipi 7's Kannada fonts, such as SHREE-KAN7-0850, which draw ಫ, ಧಿ, ್ಫ
+    /// and ್ತ್ರ at other codes than [`Layout::ShreeLipi`].
+    ShreeLipi7,
     /// Nudi B-Akshara (NudiB-Akshar), the bilingual Nudi font: Latin at the ASCII
     /// codes, Kannada from 0x81 up, in a layout of its own.
     NudiB,
@@ -51,10 +54,11 @@ pub enum Layout {
 
 impl Layout {
     /// Every layout, in a fixed order.
-    pub const ALL: [Layout; 5] = [
+    pub const ALL: [Layout; 6] = [
         Layout::Nudi,
         Layout::Akruti,
         Layout::ShreeLipi,
+        Layout::ShreeLipi7,
         Layout::NudiB,
         Layout::KanEng,
     ];
@@ -72,6 +76,7 @@ impl Layout {
             Layout::Nudi => "nudi",
             Layout::Akruti => "akruti",
             Layout::ShreeLipi => "shree-lipi",
+            Layout::ShreeLipi7 => "shree-lipi-7",
             Layout::NudiB => "nudi-b",
             Layout::KanEng => "kan-eng",
         }

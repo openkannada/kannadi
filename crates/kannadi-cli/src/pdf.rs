@@ -823,18 +823,24 @@ endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n";
 
     #[test]
     fn a_copy_with_only_ad_or_b5_is_read_back() {
-        for (mapped, shown, text) in [("2212", b"\xB0\xDC", "ತ್ಣ\n"), ("03BC", b"\xDA\xDC", "ಕ್ದ\n")]
-        {
-            let (doc, copy) = acrobat_copy("GHIJKL+Kan-EngPraja", &[mapped]);
+        for (mapped, code, shown, text) in [
+            ("2212", 0xAD, b"\xB0\xDC", "ತ್ಣ\n"),
+            ("03BC", 0xB5, b"\xDA\xDC", "ಕ್ದ\n"),
+        ] {
+            let (mut doc, mut copy) = acrobat_copy("GHIJKL+Kan-EngPraja", &[mapped]);
             let content = [
                 &b"BT /F1 12 Tf 72 700 Td ("[..],
                 shown,
                 b") Tj /F2 12 Tf <0001> Tj ET",
             ]
             .concat();
-            let fonts = vec![simple_font("ABCDEF+Kan-EngPraja"), copy];
-            let (got, _) = run(&pdf_with_objects(doc, fonts, &content));
-            assert_eq!(got, text, "{mapped}");
+            let read = |doc: Document, copy: Dictionary| {
+                let fonts = vec![simple_font("ABCDEF+Kan-EngPraja"), copy];
+                run(&pdf_with_objects(doc, fonts, &content)).0
+            };
+            assert_eq!(read(doc.clone(), copy.clone()), text, "{mapped}");
+            embed(&mut doc, &mut copy, font_file(&[code], 0), "Identity");
+            assert_eq!(read(doc, copy), text, "{mapped} with its font file");
         }
     }
 
@@ -1191,6 +1197,97 @@ endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n";
         ));
         assert_eq!(text, "ಮಳೆಗಾಲ\n");
         assert!(report.rows.is_empty(), "{:?}", report.rows);
+    }
+
+    /// A TrueType file with only a character table. Its Windows subtable gives each code
+    /// of `codes`, moved up by `base`, the glyph numbered from 1 in their order; its
+    /// Macintosh subtable gives every code the first glyph.
+    fn font_file(codes: &[u8], base: u16) -> Vec<u8> {
+        let mut glyphs = [0u16; 0xE0];
+        for (glyph, code) in (1..).zip(codes) {
+            glyphs[usize::from(code - 0x20)] = glyph;
+        }
+        let length = 10 + 2 * 0xE0;
+        let words = [0, 2, 1, 0, 0, 20, 3, 1, 0, 20 + length]
+            .into_iter()
+            .chain([6, length, 0, 0x20, 0xE0])
+            .chain([1; 0xE0])
+            .chain([6, length, 0, base + 0x20, 0xE0])
+            .chain(glyphs);
+        let table: Vec<u8> = words.flat_map(u16::to_be_bytes).collect();
+        let mut file = b"\0\x01\0\0\0\x01\0\x10\0\0\0\0cmap\0\0\0\0\0\0\0\x1C".to_vec();
+        file.extend((table.len() as u32).to_be_bytes());
+        file.extend(table);
+        file
+    }
+
+    /// Embeds a TrueType file in a composite font.
+    fn embed(doc: &mut Document, font: &mut Dictionary, file: Vec<u8>, cid_to_gid: &str) {
+        let name = font.get(b"BaseFont").unwrap().clone();
+        let file = doc.add_object(Stream::new(dictionary! {}, file));
+        let descriptor = doc.add_object(dictionary! {
+            "Type" => "FontDescriptor", "FontName" => name.clone(), "FontFile2" => file,
+        });
+        let descendant = doc.add_object(dictionary! {
+            "Type" => "Font", "Subtype" => "CIDFontType2", "BaseFont" => name,
+            "CIDToGIDMap" => cid_to_gid, "FontDescriptor" => descriptor,
+        });
+        font.set("DescendantFonts", vec![descendant.into()]);
+    }
+
+    const SHREE_LIPI_7: &str = "ABCDEE+SHREE-KAN7-0850";
+
+    /// ಪಕ್ಷಿ ನಿನ್ನ in Shree-Lipi 7, then 6 codes it does not use.
+    const FONT_CODES: [u8; 13] = [
+        0xB1, 0xDC, 0xFC, 0x20, 0xAF, 0xAE, 0xB0, 0xC6, 0xD3, 0xCA, 0xC3, 0x41, 0x42,
+    ];
+
+    /// The text of ಪಕ್ಷಿ ನಿನ್ನ 6 times and glyphs 12 and 13, drawn by glyph number. The map
+    /// gives the 4 codes from AE to B1 2 too low, as Word 2010 writes it, glyph 12 as 2
+    /// codes and glyph 13 as Unicode Kannada.
+    fn word_2010_copy(encoding: &str, cid_to_gid: &str, file: Vec<u8>) -> String {
+        let mapped = [
+            "00AF", "00DC", "00FC", "0020", "00AD", "00AC", "00AE", "00C6", "00D3", "00CA", "00C3",
+            "00D300DC", "0C95",
+        ];
+        let (mut doc, mut font) = acrobat_copy(SHREE_LIPI_7, &mapped);
+        font.set("Encoding", encoding);
+        embed(&mut doc, &mut font, file, cid_to_gid);
+        let words = "000100020003000400050006000200070004".repeat(6);
+        let content = format!("BT /F1 12 Tf 72 700 Td <{words}000C000D> Tj ET");
+        run(&pdf_with_objects(doc, vec![font], content.as_bytes())).0
+    }
+
+    #[test]
+    fn a_map_that_disagrees_with_the_font_file_is_put_right() {
+        // Symbol fonts keep their codes at U+F000.
+        for base in [0, 0xF000] {
+            let text = word_2010_copy("Identity-H", "Identity", font_file(&FONT_CODES, base));
+            assert_eq!(text, format!("{}ಸಕ\n", "ಪಕ್ಷಿ ನಿನ್ನ ".repeat(6)), "{base:X}");
+        }
+    }
+
+    #[test]
+    fn a_font_file_with_other_glyph_numbers_or_codes_is_not_used() {
+        let as_mapped = word_2010_copy("Identity-H", "Identity", Vec::new());
+        assert!(!as_mapped.contains("ನಿನ್ನ"), "{as_mapped}");
+        let file = font_file(&FONT_CODES, 0);
+        for (encoding, cid_to_gid) in [("Identity-H", "Other"), ("Other", "Identity")] {
+            let text = word_2010_copy(encoding, cid_to_gid, file.clone());
+            assert_eq!(text, as_mapped, "{encoding} {cid_to_gid}");
+        }
+        let numbered: Vec<u8> = (0x41..0x4E).collect();
+        let text = word_2010_copy("Identity-H", "Identity", font_file(&numbered, 0));
+        assert_eq!(text, as_mapped);
+    }
+
+    #[test]
+    fn the_map_of_a_font_not_named_as_legacy_is_kept() {
+        let (mut doc, mut font) = acrobat_copy("ABCDEE+Tahoma", &["0063", "0062", "0074", "0073"]);
+        embed(&mut doc, &mut font, font_file(b"cats", 0), "Identity");
+        let content = b"BT /F1 12 Tf 72 700 Td <0001000200030004> Tj ET";
+        let (text, _) = run(&pdf_with_objects(doc, vec![font], content));
+        assert_eq!(text, "cbts\n");
     }
 
     #[test]

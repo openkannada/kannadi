@@ -229,7 +229,7 @@ struct Glyphs {
     /// The layout has glyphs for Kannada digits, so ASCII digits would show as
     /// Latin digits.
     kannada_digits: bool,
-    /// First characters of all glyph codes; anything else passes through decoding.
+    /// First characters of the glyph codes; anything else passes through decoding.
     key_starts: HashSet<char>,
     subscripts: &'static [char],
 }
@@ -254,10 +254,16 @@ fn build(layout: Layout) -> Glyphs {
         ..Glyphs::default()
     };
     for row in rows(layout) {
+        let mut key = row.key.chars();
+        let first = key.next();
+        // Read-only sequences may start with a space or another glyph that is
+        // written as itself.
+        if row.prefer != Prefer::Read || key.next().is_none() {
+            g.key_starts.extend(first);
+        }
         if row.prefer == Prefer::Read {
             continue;
         }
-        g.key_starts.extend(row.key.chars().next());
         let choice = Choice {
             key: row.key,
             prefer: row.prefer,
@@ -305,7 +311,7 @@ fn build(layout: Layout) -> Glyphs {
                 g.kannada_digits |= class(c) == Class::Digit && !c.is_ascii();
                 g.literals.entry(c).or_insert(choice.key);
             }
-            Entry::Ottu(..) | Entry::Ignore => {}
+            Entry::Ottu(..) | Entry::Ignore | Entry::None => {}
         }
     }
     g

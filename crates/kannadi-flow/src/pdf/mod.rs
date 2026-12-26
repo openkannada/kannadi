@@ -3,8 +3,9 @@
 //! text is kept. A legacy font is found by its name, or by its text: mostly
 //! Latin-1 glyph codes that convert into clean Kannada syllables. A font named as
 //! legacy whose codes were renumbered is read through its ToUnicode map when that
-//! gives the legacy codes back. Fonts that cannot be read are listed in
-//! [`Pdf::problems`] and left out. See `docs/pdf.md` in the repository.
+//! gives the legacy codes back; where the map and the character table of the
+//! embedded font file disagree, the font file is right. Fonts that cannot be read
+//! are listed in [`Pdf::problems`] and left out. See `docs/pdf.md` in the repository.
 //!
 //! ```no_run
 //! use kannadi::legacy::font_layout;
@@ -25,6 +26,7 @@ mod cmap;
 mod encoding;
 mod fonts;
 mod reader;
+mod truetype;
 mod widths;
 
 use std::borrow::Cow;

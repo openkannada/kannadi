@@ -84,6 +84,7 @@ for (const name of ["Nudi Parijatha", "BRH Devanagari", "BRH Telugu", "Arial"]) 
   assert.ok(!kannadi.isLegacyFont(name), name);
 }
 assert.equal(kannadi.fontLayout("Shree-Kan-0850"), "shree-lipi");
+assert.equal(kannadi.fontLayout("SHREE-KAN7-0850"), "shree-lipi-7");
 assert.ok(kannadi.isLegacyFont("Shree-Kan-0851"));
 assert.equal(kannadi.fontLayout("Shree-Kan-0851"), null);
 assert.equal(kannadi.convertLegacy("PÜ®Ü°vÜ", { layout: "shree-lipi" }).text, "ಕನ್ನಡ");

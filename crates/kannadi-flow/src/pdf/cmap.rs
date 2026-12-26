@@ -109,6 +109,13 @@ impl CMap {
         }
     }
 
+    /// Gives `code`, which must be in the map, another text.
+    pub fn replace(&mut self, code: &[u8], text: char) {
+        if let Some(old) = self.map.get_mut(code) {
+            *old = text.into();
+        }
+    }
+
     /// The text of a shown string, reading the longest known code at each point.
     /// Bytes with no code are read as Windows-1252.
     pub fn decode(&self, bytes: &[u8]) -> String {

@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: 2026 The Open Kannada Authors
+# SPDX-License-Identifier: MIT OR Apache-2.0
+#
+# Shree-Lipi 7 Kannada glyph table: SHREE-KAN7-0850 and SHREE-KAN7-Shreenidhi-0850.
+#
+# Holds only the rows that differ from shree-lipi.tsv, whose other rows apply here too.
+# The format is described in src/legacy/table.rs. Codes are Windows-1252 bytes.
+#
+# Derived from documents, as no code page is published: the 2022 SSLC key answers of
+# the Karnataka School Examination and Assessment Board, whose PDFs embed subsets of
+# both fonts. All 147 codes they use were rendered from those subsets beside the
+# Shree-Kan-0850 font of 2000 that shree-lipi.tsv was derived from, and the glyphs that
+# differ were read in the words that use them. docs/shree-lipi.md has the method,
+# sources and results.
+#
+# ಧಿ, ಫ, ್ಫ and ್ತ್ರ moved.
+98	letter	ಧಿ
+B6	base	ಫ
+23	ottu	ಫ
+8C	ottu	ತರ
+# The codes they had in 2000. No document shows what these draw now, so they are
+# reported as unknown.
+97	none
+B4	none
+96	none
+F7	none

@@ -57,6 +57,7 @@ Each unknown glyph and malformed syllable is kept in the text and listed in the 
 | Kan-Eng | Kan-EngPraja, Kan-EngDeepa and the other Kan-Eng fonts | library, command line, editor | library |
 | Akruti | AkrutiKndPadma and its weights; LangscapeKndPadmini, LLPad and SKPadmini with `--legacy-font` | library, command line, editor | library |
 | Shree-Lipi | Shree-Kan-0850 | library, command line, editor | library |
+| Shree-Lipi 7 | SHREE-KAN7-0850 and SHREE-KAN7-Shreenidhi-0850, in state school exam papers | library, command line, editor | library |
 
 Nudi 6.0 and later type Unicode, in the NudiUni fonts, as Windows does in Tunga. So Nudi 4 to Nudi 6 is `to-unicode`, and Nudi 6 or Tunga to Nudi 4 is `to-nudi`.
 
