@@ -41,26 +41,27 @@ pub enum Layout {
     Akruti,
     /// Shree-Lipi's Kannada fonts, such as Shree-Kan-0850.
     ShreeLipi,
-    /// Shree-Lipi 7's Kannada fonts, such as SHREE-KAN7-0850, which draw ಫ, ಧಿ, ್ಫ
-    /// and ್ತ್ರ at other codes than [`Layout::ShreeLipi`].
-    ShreeLipi7,
     /// Nudi B-Akshara (NudiB-Akshar), the bilingual Nudi font: Latin at the ASCII
     /// codes, Kannada from 0x81 up, in a layout of its own.
     NudiB,
     /// The Kan-Eng fonts, such as Kan-EngPraja and Kan-EngDeepa: bilingual, with
     /// Latin at the ASCII letter codes and Kannada at the other codes.
     KanEng,
+    /// Shree-Lipi 7's Kannada fonts, such as SHREE-KAN7-0850, which draw ಫ, ಧಿ, ್ಫ
+    /// and ್ತ್ರ at other codes than [`Layout::ShreeLipi`].
+    ShreeLipi7,
 }
 
 impl Layout {
-    /// Every layout, in a fixed order.
+    /// Every layout, in a fixed order. [`best_layout`] takes the first of those that read
+    /// a text equally well, so a layout with few documents comes last.
     pub const ALL: [Layout; 6] = [
         Layout::Nudi,
         Layout::Akruti,
         Layout::ShreeLipi,
-        Layout::ShreeLipi7,
         Layout::NudiB,
         Layout::KanEng,
+        Layout::ShreeLipi7,
     ];
 
     /// The layout's name in lowercase, as [`FromStr`] reads it.

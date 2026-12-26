@@ -14,6 +14,7 @@
 
 ### Changed
 
+- `Layout::ALL` has 6 entries, with `Layout::ShreeLipi7` last, so its type is `[Layout; 6]`. Code that names the type `[Layout; 5]` needs the new length. `best_layout` gives a text that reads equally well in 2 layouts to the first of them.
 - `kannadi to-nudi` sets text from a NudiUni font in the older font of the same number, such as Nudi 05 e for NudiUni05e, unless `--font` names a font for all of it.
 - `legacy::draws_kannada_digits` knows the `k` fonts of Nudi web, vedic and kvk, Nudi Akshara, Nudi B-Akshara, BAkshara1, Nudi 18 e and the NudiUni `k` fonts. Digits in these fonts become ೦ to ೯ in DOC, RTF and PDF files.
 

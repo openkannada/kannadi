@@ -51,6 +51,21 @@ fn single_words_mostly_find_their_layout() {
     );
 }
 
+/// Budget words in Kan-Eng that read cleanly in Shree-Lipi 7 too, as ಫು, ಫರಿ and ಬೀ—ಫ.
+#[test]
+fn kan_eng_words_are_not_taken_for_shree_lipi_7() {
+    for (codes, text) in [
+        (&[0x24, 0xB6, 0xDC, 0xE1][..], "ಅದು"),
+        (&[0x24, 0xB6, 0xDC, 0xC4, 0xDC], "ಅದರ"),
+        (&[0xB9, 0xE0, 0xAC, 0xB6, 0xDC], "ನೀಡಿದ"),
+    ] {
+        let word = decode_windows_1252(codes);
+        let read = |layout| to_unicode(&word, layout, &Options::default());
+        assert_eq!(best_layout(&word), Layout::KanEng, "{text}");
+        assert_eq!(read(Layout::KanEng).text, text);
+    }
+}
+
 /// Whole lines carry enough text to tell the layouts apart, the Assembly layout's
 /// included, whose single words often read cleanly in Nudi too.
 #[test]

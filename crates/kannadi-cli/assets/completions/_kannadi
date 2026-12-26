@@ -32,7 +32,7 @@ _kannadi() {
 _arguments "${_arguments_options[@]}" : \
 '-o+[Folder to write the converted files and reports to]:DIR:_files' \
 '--out=[Folder to write the converted files and reports to]:DIR:_files' \
-'--layout=[Layout of text files, and of fonts added with --legacy-font that name none. nudi covers the Nudi and Baraha ANSI fonts]:LAYOUT:(nudi akruti shree-lipi shree-lipi-7 nudi-b kan-eng)' \
+'--layout=[Layout of text files, and of fonts added with --legacy-font that name none. nudi covers the Nudi and Baraha ANSI fonts]:LAYOUT:(nudi akruti shree-lipi nudi-b kan-eng shree-lipi-7)' \
 '--font=[Font to set converted text in, in HTML and DOCX files]:NAME:_default' \
 '*--legacy-font=[Treat this font as a legacy font too, in the layout after \`=\` ("My Font=akruti") or else the --layout one. Repeat for more fonts]:NAME[=LAYOUT]:_default' \
 '--strict[Exit with status 1 if any file has unknown glyphs, malformed syllables or unencodable characters; likely typos do not count]' \
