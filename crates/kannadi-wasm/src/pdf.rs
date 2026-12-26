@@ -83,10 +83,10 @@ fn segments(pdf: &Pdf) -> WordText {
                 continue;
             }
             if !out.texts.is_empty() {
-                out.push(if blank { "\n\n" } else { "\n" }, None, false);
+                out.push(if blank { "\n\n" } else { "\n" }, None, false, "");
             }
             blank = false;
-            parts.iter().for_each(|part| out.push_part(part));
+            parts.iter().for_each(|part| out.push_part(part, &[]));
         }
     }
     out
@@ -96,8 +96,9 @@ fn segments(pdf: &Pdf) -> WordText {
 fn trimmed(parts: &[Part]) -> Vec<Part> {
     let mut parts = parts.to_vec();
     while let Some(last) = parts.last_mut() {
-        let (Part::Legacy { codes: text, .. } | Part::Text(text) | Part::NoTable { text, .. }) =
-            last;
+        let (Part::Legacy { codes: text, .. }
+        | Part::Text { text, .. }
+        | Part::NoTable { text, .. }) = last;
         text.truncate(text.trim_end().len());
         if !text.is_empty() {
             break;

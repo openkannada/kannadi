@@ -15,7 +15,7 @@
 //!     lines[0][0],
 //!     Part::Legacy { codes: "PÀ".into(), layout: Layout::Nudi, kannada_digits: false }
 //! );
-//! assert_eq!(lines[0][1], Part::Text(" 12".into()));
+//! assert_eq!(lines[0][1], Part::Text { font: Some(1), text: " 12".into() });
 //! ```
 
 pub mod doc;

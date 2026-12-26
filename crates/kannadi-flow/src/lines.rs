@@ -16,9 +16,10 @@ pub enum Part {
         layout: Layout,
         kannada_digits: bool,
     },
-    /// Text to keep as it is: runs in other fonts, and characters in a legacy
-    /// run that are not glyph codes, such as Unicode Kannada.
-    Text(String),
+    /// Text to keep as it is, joined across runs in 1 font. `font` is its index in
+    /// [`Document::fonts`], or `None` for a run with no font and for characters in
+    /// a legacy run that are not glyph codes, such as Unicode Kannada.
+    Text { font: Option<usize>, text: String },
     /// A run in a legacy font with no table, by its index in
     /// [`Document::fonts`]. Each run is its own part.
     NoTable { font: usize, text: String },
@@ -63,7 +64,7 @@ impl Document {
                                 if windows_1252_byte(code).is_some() {
                                     line.legacy(code, layout, digits);
                                 } else {
-                                    line.text(c);
+                                    line.text(c, None);
                                 }
                             }
                         }
@@ -71,7 +72,10 @@ impl Document {
                             font,
                             text: run.text.clone(),
                         }),
-                        _ => run.text.chars().for_each(|c| line.text(c)),
+                        other => {
+                            let font = other.map(|(font, _)| font);
+                            run.text.chars().for_each(|c| line.text(c, font));
+                        }
                     }
                 }
                 lines.push(line.parts);
@@ -102,10 +106,13 @@ impl Line {
         }
     }
 
-    fn text(&mut self, c: char) {
+    fn text(&mut self, c: char, font: Option<usize>) {
         match self.parts.last_mut() {
-            Some(Part::Text(text)) => text.push(c),
-            _ => self.parts.push(Part::Text(c.to_string())),
+            Some(Part::Text { font: f, text }) if *f == font => text.push(c),
+            _ => self.parts.push(Part::Text {
+                font,
+                text: c.to_string(),
+            }),
         }
     }
 }
@@ -162,8 +169,11 @@ mod tests {
         }
     }
 
-    fn text(t: &str) -> Part {
-        Part::Text(t.into())
+    fn text(font: Option<usize>, t: &str) -> Part {
+        Part::Text {
+            font,
+            text: t.into(),
+        }
     }
 
     #[test]
@@ -173,7 +183,8 @@ mod tests {
             vec![vec![
                 (Some(1), "P"),
                 (Some(2), "À"),
-                (Some(0), " Office "),
+                (Some(0), " Off"),
+                (Some(0), "ice "),
                 (None, "12 "),
                 (Some(3), "dâ"),
                 (Some(5), "12"),
@@ -183,7 +194,8 @@ mod tests {
             d.lines(font_layout),
             [vec![
                 legacy("PÀ", Layout::Nudi, false),
-                text(" Office 12 "),
+                text(Some(0), " Office "),
+                text(None, "12 "),
                 legacy("dâ", Layout::Akruti, false),
                 legacy("12", Layout::Nudi, true),
             ]]
@@ -215,9 +227,9 @@ mod tests {
             d.lines(font_layout),
             [vec![
                 legacy("PÀ ", Layout::Nudi, false),
-                text("ಕ"),
+                text(None, "ಕ"),
                 legacy(" ", Layout::Nudi, false),
-                text("ā"),
+                text(None, "ā"),
             ]]
         );
     }
@@ -249,7 +261,12 @@ mod tests {
         ]);
         assert_eq!(
             d.lines(font_layout),
-            [vec![text("a")], vec![], vec![], vec![text("PÀ")]]
+            [
+                vec![text(Some(0), "a")],
+                vec![],
+                vec![],
+                vec![text(None, "PÀ")]
+            ]
         );
     }
 

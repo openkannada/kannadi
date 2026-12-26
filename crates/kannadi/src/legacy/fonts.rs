@@ -67,9 +67,10 @@ pub fn font_layout(name: &str) -> Option<Layout> {
 }
 
 /// True for a font that stores Kannada as glyph codes in place of letters: the
-/// fonts [`font_layout`] knows, and the other Shree-Lipi Shree-Kan fonts, such as
-/// Shree-Kan-0851, which have no table yet, so [`font_layout`] gives `None` for
-/// them.
+/// fonts [`font_layout`] knows, the other Shree-Lipi Shree-Kan fonts, such as
+/// Shree-Kan-0851, and the fonts Baraha had before the BRH ones, such as Baraha
+/// Kan New. The last 2 kinds have no table yet, so [`font_layout`] gives `None`
+/// for them.
 ///
 /// ```
 /// use kannadi::legacy::{font_layout, is_legacy_font};
@@ -79,7 +80,8 @@ pub fn font_layout(name: &str) -> Option<Layout> {
 /// assert!(!is_legacy_font("Arial"));
 /// ```
 pub fn is_legacy_font(name: &str) -> bool {
-    font_layout(name).is_some() || is_shree_lipi(&key(name))
+    let key = key(name);
+    font_layout(name).is_some() || is_shree_lipi(&key) || is_old_baraha(&key)
 }
 
 /// True for the Nudi fonts that draw Kannada digits at the ASCII digit codes: the
@@ -186,6 +188,12 @@ fn is_shree_lipi(key: &str) -> bool {
             .is_some_and(|rest| rest.bytes().next().is_some_and(|b| b.is_ascii_digit()))
 }
 
+/// Baraha Kan, Kan New, Kan Vedic, Kan Music and Kai Baraha, whose codes are not
+/// those of the BRH fonts.
+fn is_old_baraha(key: &str) -> bool {
+    !key.contains("uni") && (key.starts_with("barahakan") || key.starts_with("kaibaraha"))
+}
+
 /// A font name in lowercase letters and digits only.
 fn key(name: &str) -> String {
     name.chars()
@@ -207,8 +215,12 @@ const NUDI_FAMILIES: [&str; 4] = ["akshar", "vedic", "kvk", "web"];
 /// Names inside the font files of Nudi Akshar and Akshara 05, 11, 12 and 14.
 const NUDI_POSTSCRIPT_NAMES: [&str; 2] = ["kvanjre10", "sri04ethin"];
 
-/// Baraha also made BRH fonts for these scripts, in other layouts.
-const BRH_OTHER_SCRIPTS: [&str; 10] = [
+/// Baraha also made BRH fonts for these scripts, in other layouts. BRH Kalidasa
+/// is a Devanagari font.
+const BRH_OTHER_SCRIPTS: [&str; 18] = [
+    "kalidasa",
+    "braille",
+    "latin",
     "devanagari",
     "sanskrit",
     "hindi",
@@ -217,8 +229,13 @@ const BRH_OTHER_SCRIPTS: [&str; 10] = [
     "telugu",
     "malayalam",
     "bengali",
+    "assamese",
     "gujarati",
     "gurmukhi",
+    "gurumukhi",
+    "punjabi",
+    "oriya",
+    "odia",
 ];
 
 #[cfg(test)]
@@ -300,6 +317,17 @@ mod tests {
             "Nudi Unicode 01",
             "BRH Devanagari",
             "BRH Telugu",
+            "BRH Latin",
+            "BRH Kalidasa",
+            "BRH Braille",
+            "BRH Oriya",
+            "BRH Gurmukhi",
+            "BRH Gurumukhi",
+            "BRH Punjabi",
+            "BRH Odia",
+            "BRH Assamese",
+            "Baraha Devanagari",
+            "Baraha Kan Unicode",
             "Tunga",
             "Noto Sans Kannada",
             "Arial",
@@ -344,6 +372,19 @@ mod tests {
             assert_eq!(font_layout(f), None, "{f}");
         }
         assert!(is_legacy_font("BRH Kannada"));
+    }
+
+    #[test]
+    fn older_baraha_fonts_are_legacy_with_no_table() {
+        for f in [
+            "Baraha Kan",
+            "Baraha Kan New",
+            "Baraha Kan Vedic",
+            "Kai Baraha",
+        ] {
+            assert!(is_legacy_font(f), "{f}");
+            assert_eq!(font_layout(f), None, "{f}");
+        }
     }
 
     #[test]
