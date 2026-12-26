@@ -607,7 +607,7 @@ mod tests {
 
     #[test]
     fn a_header_in_another_or_cut_short_is_read() {
-        let doc = rtf("{\\header A{\\footer B}C}Body\\par{\\header Cut}");
+        let doc = rtf("{\\header A{\\b D}{\\footer B}C}Body\\par{\\header Cut}");
         let named: Vec<_> = (0..4)
             .map(|i| (doc.stories[i].name, texts(&doc, i).concat()))
             .collect();
@@ -616,13 +616,14 @@ mod tests {
             named,
             [
                 ("body", "Body"),
-                ("header", "AC"),
+                ("header", "ADC"),
                 ("header", "Cut"),
                 ("footer", "B")
             ]
         );
-        let open = read(b"{\\rtf1 Body{\\header A{\\footer B").unwrap();
-        assert_eq!(open.stories.len(), 3);
+        let cut = read(b"{\\rtf1 Body{\\*\\annotation R}{\\header A}{\\header A").unwrap();
+        let names: Vec<&str> = cut.stories.iter().map(|s| s.name).collect();
+        assert_eq!(names, ["body", "header", "comments"]);
     }
 
     #[test]
