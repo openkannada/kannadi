@@ -270,7 +270,7 @@ fn header_parts_are_named_by_their_place_in_the_plcfhdd_and_repeats_dropped() {
         texts.collect()
     };
     let one = |name, text: &str| (name, vec![text.to_string()]);
-    // A footnote separator, 5 empty parts, then 2 sections of 6. The second leaves
+    // Text typed over a footnote separator, 5 empty parts, then 2 sections of 6. The second leaves
     // out 3, repeats 2 and has the first page's header as a footer. The last part
     // ends past the story, and stops at it.
     let hdd = vec![
@@ -280,6 +280,7 @@ fn header_parts_are_named_by_their_place_in_the_plcfhdd_and_repeats_dropped() {
         named(hdd),
         [
             one("body", "PÀ"),
+            one("note separators", "S"),
             one("header", "A"),
             one("header", "B"),
             one("header", "E"),
@@ -290,9 +291,31 @@ fn header_parts_are_named_by_their_place_in_the_plcfhdd_and_repeats_dropped() {
             one("text boxes", "Z"),
         ]
     );
-    let whole = named(Vec::new());
-    assert_eq!(whole[1].0, "headers and footers");
-    assert_eq!(whole[1].1.len(), 10, "with no table, they stay together");
+    for short in [vec![], vec![0, 7, 14], vec![0, 0, 0, 0, 0, 0, 0]] {
+        let whole = named(short);
+        assert_eq!(whole[1].0, "headers and footers");
+        assert_eq!(
+            whole[1].1.len(),
+            10,
+            "with too short a table, they stay together"
+        );
+    }
+    // Word's own separators are marks, not text.
+    let marks = Doc {
+        fonts: fonts(),
+        styles: vec![normal(font(1))],
+        pieces: vec![Piece::new(true, vec![(Vec::new(), "P\r\u{3}\r\u{4}\rH\r")])],
+        ccp: [2, 0, 6, 0, 0, 0, 0],
+        hdd: vec![0, 2, 4, 4, 4, 4, 4, 6, 6],
+        ..Doc::default()
+    };
+    let read = read(&marks.bytes()).unwrap();
+    let names: Vec<&str> = read.stories.iter().map(|s| s.name).collect();
+    assert_eq!(names, ["body", "header"]);
+    // A table that goes back reads no part twice.
+    let back = named(vec![0, 0, 0, 0, 0, 0, 0, 200, 0, 200, 0, 200]);
+    let names: Vec<&str> = back.iter().map(|(name, _)| *name).collect();
+    assert_eq!(names, ["body", "header", "text boxes"]);
 }
 
 #[test]

@@ -471,7 +471,8 @@ impl WordText {
 
     /// The part of the Word file each segment is from, so a header or footer can be
     /// shown as one: `"body"`, `"footnotes"`, `"header"`, `"footer"`, `"comments"`,
-    /// `"endnotes"`, `"text boxes"` or `"header text boxes"`. `"headers and footers"`
+    /// `"endnotes"`, `"text boxes"` or `"header text boxes"`. `"note separators"` is
+    /// text typed where Word draws the line above notes, and `"headers and footers"`
     /// is for a file that does not say where each one starts. `""` for the empty
     /// line between 2 parts, and in PDFs.
     #[wasm_bindgen(getter)]

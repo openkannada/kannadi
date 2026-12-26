@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use anyhow::{bail, Result};
 use kannadi::legacy::windows_1252_char;
 
-use crate::{drop_empty_and_repeated, Document, Font, Story, FOOTER, HEADER};
+use crate::{Document, Font, Headers, Story, FOOTER, HEADER};
 
 /// Groups nested deeper than this are skipped.
 const MAX_DEPTH: usize = 512;
@@ -120,15 +120,9 @@ struct State {
     deleted: bool,
 }
 
-/// The stories in the order they are given. Each header and footer adds its own.
-const STORIES: [&str; 6] = [
-    "body",
-    "footnotes",
-    HEADER,
-    FOOTER,
-    "comments",
-    "text boxes",
-];
+/// The stories every file has 1 of. The headers and footers go before the comments.
+const STORIES: [&str; 4] = ["body", "footnotes", "comments", "text boxes"];
+const COMMENTS: usize = 2;
 
 /// Destinations that hold no document text.
 const SKIPPED: &[&str] = &[
@@ -170,7 +164,9 @@ const SKIPPED: &[&str] = &[
 ];
 
 struct Parser {
+    /// Those of [`STORIES`], then each header and footer whose group is open.
     stories: Vec<Story>,
+    headers: Headers,
     fonts: Vec<Font>,
     /// Font number to index in `fonts`.
     numbers: HashMap<i32, usize>,
@@ -198,6 +194,7 @@ pub fn read(bytes: &[u8]) -> Result<Document> {
     }
     let mut p = Parser {
         stories: STORIES.iter().map(|&name| Story::new(name)).collect(),
+        headers: Headers::default(),
         fonts: Vec::new(),
         numbers: HashMap::new(),
         default_font: None,
@@ -220,12 +217,16 @@ pub fn read(bytes: &[u8]) -> Result<Document> {
         p.token(token);
     }
     p.lone_surrogate();
+    // A file cut short leaves the header it was in open.
+    while p.stories.len() > STORIES.len() {
+        p.close_header();
+    }
     let mut stories = std::mem::take(&mut p.stories);
     for story in &mut stories {
         story.finish();
     }
-    drop_empty_and_repeated(&mut stories);
-    stories.sort_by_key(|s| STORIES.iter().position(|&name| name == s.name));
+    stories.splice(COMMENTS..COMMENTS, p.headers.into_stories());
+    stories.retain(|s| !s.is_empty());
     Ok(Document {
         fonts: p.fonts.iter().map(|f| Font::named(&f.name)).collect(),
         stories,
@@ -304,8 +305,19 @@ impl Parser {
             if outer != Some(inner) && story.paragraphs.last().is_some_and(|p| !p.is_empty()) {
                 story.end_paragraph();
             }
+            // Only the group that opened a header leaves it, after any inside it.
+            if outer != Some(inner) && inner >= STORIES.len() {
+                self.close_header();
+            }
         }
         self.state = parent;
+    }
+
+    fn close_header(&mut self) {
+        if let Some(mut story) = self.stories.pop() {
+            story.finish();
+            self.headers.add(story);
+        }
     }
 
     /// Sets the group's destination from its first control word; true if `word`
@@ -327,10 +339,10 @@ impl Parser {
                 Dest::Upr(story)
             }
             ("footnote", Some(_), _) => Dest::Text(1),
-            ("header" | "headerl" | "headerr" | "headerf", Some(_), _) => self.own_story(HEADER),
-            ("footer" | "footerl" | "footerr" | "footerf", Some(_), _) => self.own_story(FOOTER),
-            ("annotation", Some(_), _) => Dest::Text(4),
-            ("shptxt", Some(_), _) => Dest::Text(5),
+            ("header" | "headerl" | "headerr" | "headerf", Some(_), _) => self.open_header(HEADER),
+            ("footer" | "footerl" | "footerr" | "footerf", Some(_), _) => self.open_header(FOOTER),
+            ("annotation", Some(_), _) => Dest::Text(COMMENTS),
+            ("shptxt", Some(_), _) => Dest::Text(3),
             ("shpinst", Some(story), _) => Dest::Text(story),
             _ if SKIPPED.contains(&word) || starred => Dest::Skip,
             _ => return false,
@@ -339,7 +351,7 @@ impl Parser {
         true
     }
 
-    fn own_story(&mut self, name: &'static str) -> Dest {
+    fn open_header(&mut self, name: &'static str) -> Dest {
         self.stories.push(Story::new(name));
         Dest::Text(self.stories.len() - 1)
     }
@@ -556,7 +568,7 @@ mod tests {
     fn notes_headers_and_text_boxes_are_their_own_stories() {
         let doc = rtf("{\\header \\pard H\\par}Body{\\footnote \\pard Note}text\
              {\\shp{\\*\\shpinst{\\sp{\\sn x}{\\sv 1}}{\\shptxt Box\\par}}{\\shprslt Box}}\\par\
-             {\\*\\annotation Remark}{\\footerf F\\par}{\\headerl L\\par G\\par}{\\header H\\par}{\\footer H\\par}");
+             {\\*\\annotation Remark}{\\footerf F\\par}{\\headerl L\\par G\\par}{\\headerr R}{\\headerf O}{\\footerl M}{\\footerr N}{\\header H\\par}{\\footer H\\par}");
         let names: Vec<&str> = doc.stories.iter().map(|s| s.name).collect();
         assert_eq!(
             names,
@@ -565,6 +577,10 @@ mod tests {
                 "footnotes",
                 "header",
                 "header",
+                "header",
+                "header",
+                "footer",
+                "footer",
                 "footer",
                 "footer",
                 "comments",
@@ -581,11 +597,32 @@ mod tests {
         assert_eq!(text(0), ["Bodytext"]);
         assert_eq!(text(1), ["Note"]);
         assert_eq!(text(2), ["H"]);
-        assert_eq!(text(3), ["L", "G"], "a second header, and a repeat dropped");
-        assert_eq!(text(4), ["F"]);
-        assert_eq!(text(5), ["H"], "a footer with the text of a header");
-        assert_eq!(text(6), ["Remark"]);
-        assert_eq!(text(7), ["Box"]);
+        assert_eq!(text(3), ["L", "G"]);
+        assert_eq!([text(4), text(5)], [["R"], ["O"]], "and no repeat of H");
+        assert_eq!([text(6), text(7), text(8)], [["F"], ["M"], ["N"]]);
+        assert_eq!(text(9), ["H"], "a footer with the text of a header");
+        assert_eq!(text(10), ["Remark"]);
+        assert_eq!(text(11), ["Box"]);
+    }
+
+    #[test]
+    fn a_header_in_another_or_cut_short_is_read() {
+        let doc = rtf("{\\header A{\\footer B}C}Body\\par{\\header Cut}");
+        let named: Vec<_> = (0..4)
+            .map(|i| (doc.stories[i].name, texts(&doc, i).concat()))
+            .collect();
+        let named: Vec<(&str, &str)> = named.iter().map(|(n, t)| (*n, &**t)).collect();
+        assert_eq!(
+            named,
+            [
+                ("body", "Body"),
+                ("header", "AC"),
+                ("header", "Cut"),
+                ("footer", "B")
+            ]
+        );
+        let open = read(b"{\\rtf1 Body{\\header A{\\footer B").unwrap();
+        assert_eq!(open.stories.len(), 3);
     }
 
     #[test]

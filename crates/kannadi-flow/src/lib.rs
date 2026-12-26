@@ -26,7 +26,7 @@ pub mod rtf;
 
 pub use lines::Part;
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 
 use anyhow::Result;
 
@@ -69,9 +69,10 @@ pub(crate) const FOOTER: &str = "footer";
 
 /// A part of the document with its own text, such as the body, the footnotes or
 /// 1 header. `name` is "body", "footnotes", "header", "footer", "comments",
-/// "endnotes", "text boxes" or "header text boxes", or "headers and footers" for a
-/// `.doc` file that does not say where each one starts.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// "endnotes", "text boxes" or "header text boxes". A `.doc` file may also have
+/// "note separators", for text typed where Word draws the line above notes, and has
+/// "headers and footers" when it does not say where each one starts.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Story {
     pub name: &'static str,
     pub paragraphs: Vec<Vec<Run>>,
@@ -125,15 +126,26 @@ impl Story {
     }
 }
 
-/// Leaves out the stories with no text, and each header or footer that repeats an
-/// earlier one, as every section of a file may. The others are there once, so their
-/// text is not copied to compare it.
-pub(crate) fn drop_empty_and_repeated(stories: &mut Vec<Story>) {
-    let mut seen = HashSet::new();
-    stories.retain(|s| {
-        !s.is_empty()
-            && (![HEADER, FOOTER].contains(&s.name) || seen.insert((s.name, s.paragraphs.clone())))
-    });
+/// The headers and footers of a file, each with its place in it. One with no text,
+/// or that repeats another as every section may, is never held, so a file with
+/// millions of them takes little memory.
+#[derive(Default)]
+pub(crate) struct Headers(HashMap<Story, usize>);
+
+impl Headers {
+    pub(crate) fn add(&mut self, story: Story) {
+        if !story.is_empty() {
+            let place = self.0.len();
+            self.0.entry(story).or_insert(place);
+        }
+    }
+
+    /// In file order, with the footers after the rest.
+    pub(crate) fn into_stories(self) -> impl Iterator<Item = Story> {
+        let mut stories: Vec<_> = self.0.into_iter().collect();
+        stories.sort_unstable_by_key(|(story, place)| (story.name == FOOTER, *place));
+        stories.into_iter().map(|(story, _)| story)
+    }
 }
 
 /// A symbol font's character at U+F020 to U+F0FF, as Word stores it, back to the

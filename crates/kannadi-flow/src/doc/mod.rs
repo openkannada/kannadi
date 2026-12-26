@@ -15,7 +15,7 @@ use std::io::{Cursor, Read};
 
 use anyhow::{bail, Context, Result};
 
-use crate::{drop_empty_and_repeated, Document, Story, FOOTER, HEADER};
+use crate::{Document, Headers, Story, FOOTER, HEADER};
 use fib::{Fib, HEADERS, STORIES};
 use sprm::CharProps;
 use tables::{ParagraphProps, Piece, Spans, Styles};
@@ -25,7 +25,8 @@ use tables::{ParagraphProps, Piece, Spans, Styles};
 const MAX_STREAM: u64 = 1 << 26;
 
 /// Parts at the start of the header story that are not headers: the lines and
-/// notices Word draws above footnotes and endnotes ([MS-DOC] 2.3.3).
+/// notices above footnotes and endnotes ([MS-DOC] 2.3.3). They hold text only when
+/// someone typed over them.
 const NOTE_SEPARATORS: usize = 6;
 
 /// The parts of each section after them: for even pages, odd pages, then the first.
@@ -67,11 +68,11 @@ pub fn read(bytes: &[u8]) -> Result<Document> {
             doc.stories
                 .extend(reader.headers(name, cp, end, part(fib.hdd)));
         } else {
-            doc.stories.push(reader.story(name, cp, end));
+            doc.stories
+                .extend(Some(reader.story(name, cp, end)).filter(|s| !s.is_empty()));
         }
         cp = end;
     }
-    drop_empty_and_repeated(&mut doc.stories);
     Ok(doc)
 }
 
@@ -159,19 +160,27 @@ impl Reader<'_> {
         story
     }
 
-    /// The headers, then the footers, at `start..end`, split where the PlcfHdd `plc`
-    /// says ([MS-DOC] 2.8.22), or 1 story called `name` when it says nothing.
-    fn headers(&self, name: &'static str, start: u32, end: u32, plc: &[u8]) -> Vec<Story> {
+    /// The note separators, headers and footers at `start..end`, split where the
+    /// PlcfHdd `plc` says ([MS-DOC] 2.8.22), or 1 story called `name` when it is too
+    /// short to hold a header.
+    fn headers(
+        &self,
+        name: &'static str,
+        start: u32,
+        end: u32,
+        plc: &[u8],
+    ) -> impl Iterator<Item = Story> {
+        let mut out = Headers::default();
         let bounds: Vec<u32> = plc
             .as_chunks::<4>()
             .0
             .iter()
             .map(|&b| u32::from_le_bytes(b))
             .collect();
-        if bounds.len() < 2 {
-            return vec![self.story(name, start, end)];
+        if bounds.len() < NOTE_SEPARATORS + 2 {
+            out.add(self.story(name, start, end));
+            return out.into_stories();
         }
-        let mut out = Vec::new();
         let mut done = start;
         for (i, pair) in bounds.windows(2).enumerate() {
             let from = start.saturating_add(pair[0]).max(done);
@@ -180,13 +189,13 @@ impl Reader<'_> {
                 continue;
             }
             done = to;
-            if let Some(part) = i.checked_sub(NOTE_SEPARATORS) {
-                let name = SECTION_PARTS[part % SECTION_PARTS.len()];
-                out.push(self.story(name, from, to));
-            }
+            let name = match i.checked_sub(NOTE_SEPARATORS) {
+                Some(part) => SECTION_PARTS[part % SECTION_PARTS.len()],
+                None => "note separators",
+            };
+            out.add(self.story(name, from, to));
         }
-        out.sort_by_key(|story| story.name == FOOTER);
-        out
+        out.into_stories()
     }
 
     /// Adds the pending items to `story`, their fonts read over paragraph style `istd`.
