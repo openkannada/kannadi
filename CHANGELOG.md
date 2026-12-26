@@ -23,7 +23,7 @@
 ### Fixed
 
 - The fonts named BRH Latin, Oriya, Gurumukhi, Kalidasa and Braille are no longer known as Nudi fonts. In HTML, DOCX, DOC and RTF files their text came out as Kannada.
-- Baraha Kan, Kan New, Kan Vedic, Kan Music and Kai Baraha, which came before the BRH fonts and have other codes, are known as legacy fonts with no table. DOC and RTF files kept their codes with no report.
+- Baraha Kan, Kan New, Kan Vedic, Kan Music, Baraha Vijay and Kai Baraha, which came before the BRH fonts and have other codes, are known as legacy fonts with no table. DOC and RTF files kept their codes with no report.
 - PDF: where the ToUnicode map and the embedded TrueType font file give a glyph of a legacy font different codes, the font file's is used. Word 2010 writes maps for SHREE-KAN7-0850 that give 6 glyphs a code 2 too low, so ನ and ಪ came out as other letters.
 - Shree-Lipi: codes 5D (ಶ್ರಿ), 83 and 84 (ೃ and ೖ after a subscript), 94 (ಱ), F8 (್ಪ್ರ), FD (ಜ್ಞ) and BF E5 (ಯ್) are read. 5D, 84 and 94 came out as punctuation with no report. The encoder no longer writes ] and „ as themselves, since the font draws ಶ್ರಿ and ೖ there; it reports them as unencodable.
 - HTML and DOCX: ASCII digits in a font that draws them as Kannada digits, such as Nudi 01 k, become ೦ to ೯. They stayed ASCII.

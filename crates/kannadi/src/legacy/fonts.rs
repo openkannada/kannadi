@@ -188,10 +188,11 @@ fn is_shree_lipi(key: &str) -> bool {
             .is_some_and(|rest| rest.bytes().next().is_some_and(|b| b.is_ascii_digit()))
 }
 
-/// Baraha Kan, Kan New, Kan Vedic, Kan Music and Kai Baraha, whose codes are not
-/// those of the BRH fonts.
+/// Baraha Kan, Kan New, Kan Vedic, Kan Music, Baraha Vijay and Kai Baraha, whose
+/// codes are not those of the BRH fonts.
 fn is_old_baraha(key: &str) -> bool {
-    !key.contains("uni") && (key.starts_with("barahakan") || key.starts_with("kaibaraha"))
+    let old = ["barahakan", "barahavijay", "kaibaraha"];
+    !key.contains("uni") && old.iter().any(|name| key.starts_with(name))
 }
 
 /// A font name in lowercase letters and digits only.
@@ -380,6 +381,7 @@ mod tests {
             "Baraha Kan",
             "Baraha Kan New",
             "Baraha Kan Vedic",
+            "Baraha Vijay",
             "Kai Baraha",
         ] {
             assert!(is_legacy_font(f), "{f}");
