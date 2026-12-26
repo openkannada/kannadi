@@ -41,6 +41,21 @@ impl Document {
     /// with no layout that [`kannadi::legacy::is_legacy_font`] knows gives
     /// [`Part::NoTable`].
     pub fn lines(&self, layout: impl Fn(&str) -> Option<Layout>) -> Vec<Vec<Part>> {
+        let mut lines = Vec::new();
+        for (i, (_, story)) in self.story_lines(layout).enumerate() {
+            if i > 0 {
+                lines.push(Vec::new());
+            }
+            lines.extend(story);
+        }
+        lines
+    }
+
+    /// The lines of each story, as [`Document::lines`] gives them, with its name.
+    pub fn story_lines(
+        &self,
+        layout: impl Fn(&str) -> Option<Layout>,
+    ) -> impl Iterator<Item = (&'static str, Vec<Vec<Part>>)> + '_ {
         let readings: Vec<Reading> = self
             .fonts
             .iter()
@@ -50,11 +65,8 @@ impl Document {
                 None => Reading::Text,
             })
             .collect();
-        let mut lines = Vec::new();
-        for (i, story) in self.stories.iter().enumerate() {
-            if i > 0 {
-                lines.push(Vec::new());
-            }
+        self.stories.iter().map(move |story| {
+            let mut lines = Vec::new();
             for paragraph in &story.paragraphs {
                 let mut line = Line::default();
                 for run in paragraph {
@@ -81,8 +93,8 @@ impl Document {
                 }
                 lines.push(line.parts);
             }
-        }
-        lines
+            (story.name, lines)
+        })
     }
 }
 
@@ -269,6 +281,9 @@ mod tests {
                 vec![text(None, "PÀ")]
             ]
         );
+        let stories: Vec<_> = d.story_lines(font_layout).collect();
+        assert_eq!(stories[0], ("body", vec![vec![text(Some(0), "a")], vec![]]));
+        assert_eq!(stories[1], ("footnotes", vec![vec![text(None, "PÀ")]]));
     }
 
     #[test]

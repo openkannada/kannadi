@@ -252,20 +252,47 @@ fn styles_read_the_same_with_the_longer_stdf_of_word_2000() {
 }
 
 #[test]
-fn header_parts_are_split_by_the_plcfhdd_and_repeats_dropped() {
-    let doc = Doc {
-        fonts: fonts(),
-        styles: vec![normal(font(1))],
-        pieces: vec![Piece::new(true, vec![(Vec::new(), "PÀ\rA\rB\rA\rC\rZ\r")])],
-        ccp: [3, 0, 8, 0, 0, 2, 0],
-        // The last part's end lies past the story, and stops at it.
-        hdd: vec![0, 2, 4, 6, 99],
-        ..Doc::default()
+fn header_parts_are_named_by_their_place_in_the_plcfhdd_and_repeats_dropped() {
+    let named = |hdd: Vec<u32>| -> Vec<(&'static str, Vec<String>)> {
+        let doc = Doc {
+            fonts: fonts(),
+            styles: vec![normal(font(1))],
+            pieces: vec![Piece::new(
+                true,
+                vec![(Vec::new(), "PÀ\rS\rA\rB\rC\rD\rE\rF\rA\rC\rE\rZ\r")],
+            )],
+            ccp: [3, 0, 20, 0, 0, 2, 0],
+            hdd,
+            ..Doc::default()
+        };
+        let read = read(&doc.bytes()).unwrap();
+        let texts = (0..read.stories.len()).map(|i| (read.stories[i].name, texts(&read, i)));
+        texts.collect()
     };
-    let read = read(&doc.bytes()).unwrap();
-    assert_eq!(read.stories[1].name, "headers and footers");
-    assert_eq!(texts(&read, 1), ["A", "B", "C"]);
-    assert_eq!(texts(&read, 2), ["Z"]);
+    let one = |name, text: &str| (name, vec![text.to_string()]);
+    // A footnote separator, 5 empty parts, then 2 sections of 6. The second leaves
+    // out 3, repeats 2 and has the first page's header as a footer. The last part
+    // ends past the story, and stops at it.
+    let hdd = vec![
+        0, 2, 2, 2, 2, 2, 2, 4, 6, 8, 10, 12, 14, 16, 16, 18, 18, 18, 99,
+    ];
+    assert_eq!(
+        named(hdd),
+        [
+            one("body", "PÀ"),
+            one("header", "A"),
+            one("header", "B"),
+            one("header", "E"),
+            one("footer", "C"),
+            one("footer", "D"),
+            one("footer", "F"),
+            one("footer", "E"),
+            one("text boxes", "Z"),
+        ]
+    );
+    let whole = named(Vec::new());
+    assert_eq!(whole[1].0, "headers and footers");
+    assert_eq!(whole[1].1.len(), 10, "with no table, they stay together");
 }
 
 #[test]

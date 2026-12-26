@@ -14,10 +14,12 @@ The next release is 0.3.0, since `kannadi-flow` has a breaking change.
 - `kannadi to-unicode --nudi-uni` sets text from Nudi 01 to Nudi 20 in the NudiUni font of the same number, for moving a document from Nudi 4 to Nudi 6.
 - `kannadi-wasm`: `syllableStarts(text, layout)`, the offsets where legacy text can be cut without splitting a syllable.
 - `kannadi-wasm`: `readWord(bytes).fonts`, the font of each segment kept as it is, so a page can name a font it could not read.
+- `kannadi-wasm`: `readWord(bytes).parts`, where in the file each segment is from, such as `"body"`, `"header"` or `"footer"`, so a page can label headers and footers. In `kannadi-flow`, `Document::story_lines` gives the lines of each story with its name.
 
 ### Changed
 
 - `kannadi-flow`: `Part::Text` is `Part::Text { font, text }`, with the font of the run it came from. Text in 2 fonts gives 2 parts. Breaking: code that matches `Part::Text(text)` needs `Part::Text { text, .. }`, and the variant is `#[non_exhaustive]`, so only this crate can build one.
+- Each header and footer of a DOC or RTF file is a story of its own, named `header` or `footer`, in place of 1 story named `headers and footers`. `kannadi to-unicode` writes the headers, then the footers, with a blank line before each. RTF files now give a repeated one once, as DOC files did, and the lines and notices Word draws above notes in DOC files are left out. Breaking for `kannadi-flow` code that looks for `headers and footers`, which is now only for a DOC file that doesn't say where each one starts.
 - Font names in DOC and RTF files lose the spaces around them, and have 1 space between words.
 - `Layout::ALL` has 6 entries, with `Layout::ShreeLipi7` last, so its type is `[Layout; 6]`. Code that names the type `[Layout; 5]` needs the new length. `best_layout` gives a text that reads equally well in 2 layouts to the first of them.
 - `kannadi to-nudi` sets text from a NudiUni font in the older font of the same number, such as Nudi 05 e for NudiUni05e, unless `--font` names a font for all of it.

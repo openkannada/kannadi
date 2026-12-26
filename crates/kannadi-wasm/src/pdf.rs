@@ -83,10 +83,10 @@ fn segments(pdf: &Pdf) -> WordText {
                 continue;
             }
             if !out.texts.is_empty() {
-                out.push(if blank { "\n\n" } else { "\n" }, None, false, "");
+                out.push(if blank { "\n\n" } else { "\n" }, None, false, "", "");
             }
             blank = false;
-            parts.iter().for_each(|part| out.push_part(part, &[]));
+            parts.iter().for_each(|part| out.push_part(part, &[], ""));
         }
     }
     out

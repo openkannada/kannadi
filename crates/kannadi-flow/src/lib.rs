@@ -26,6 +26,8 @@ pub mod rtf;
 
 pub use lines::Part;
 
+use std::collections::HashSet;
+
 use anyhow::Result;
 
 /// Reads a `.doc` or RTF file, told apart by their first bytes: RTF starts with
@@ -61,7 +63,14 @@ pub struct Run {
     pub text: String,
 }
 
-/// A part of the document with its own text, such as the body or the footnotes.
+/// The [`Story::name`] of each header and each footer.
+pub(crate) const HEADER: &str = "header";
+pub(crate) const FOOTER: &str = "footer";
+
+/// A part of the document with its own text, such as the body, the footnotes or
+/// 1 header. `name` is "body", "footnotes", "header", "footer", "comments",
+/// "endnotes", "text boxes" or "header text boxes", or "headers and footers" for a
+/// `.doc` file that does not say where each one starts.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Story {
     pub name: &'static str,
@@ -114,6 +123,17 @@ impl Story {
             self.paragraphs.pop();
         }
     }
+}
+
+/// Leaves out the stories with no text, and each header or footer that repeats an
+/// earlier one, as every section of a file may. The others are there once, so their
+/// text is not copied to compare it.
+pub(crate) fn drop_empty_and_repeated(stories: &mut Vec<Story>) {
+    let mut seen = HashSet::new();
+    stories.retain(|s| {
+        !s.is_empty()
+            && (![HEADER, FOOTER].contains(&s.name) || seen.insert((s.name, s.paragraphs.clone())))
+    });
 }
 
 /// A symbol font's character at U+F020 to U+F0FF, as Word stores it, back to the

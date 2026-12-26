@@ -2,7 +2,7 @@
 //! 8-bit text are read as Windows-1252, which keeps legacy glyph codes as they are;
 //! `\uN` gives a Unicode character, and the `\uc` fallback after it is skipped.
 //! Destinations that hold no document text are skipped, as are unknown ones marked
-//! with `\*`. Footnotes, headers and footers, comments and text boxes become
+//! with `\*`. Footnotes, comments, text boxes, and each header and footer become
 //! stories of their own.
 
 use std::collections::HashMap;
@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use anyhow::{bail, Result};
 use kannadi::legacy::windows_1252_char;
 
-use crate::{Document, Font, Story};
+use crate::{drop_empty_and_repeated, Document, Font, Story, FOOTER, HEADER};
 
 /// Groups nested deeper than this are skipped.
 const MAX_DEPTH: usize = 512;
@@ -120,10 +120,12 @@ struct State {
     deleted: bool,
 }
 
-const STORIES: [&str; 5] = [
+/// The stories in the order they are given. Each header and footer adds its own.
+const STORIES: [&str; 6] = [
     "body",
     "footnotes",
-    "headers and footers",
+    HEADER,
+    FOOTER,
     "comments",
     "text boxes",
 ];
@@ -222,7 +224,8 @@ pub fn read(bytes: &[u8]) -> Result<Document> {
     for story in &mut stories {
         story.finish();
     }
-    stories.retain(|s| !s.is_empty());
+    drop_empty_and_repeated(&mut stories);
+    stories.sort_by_key(|s| STORIES.iter().position(|&name| name == s.name));
     Ok(Document {
         fonts: p.fonts.iter().map(|f| Font::named(&f.name)).collect(),
         stories,
@@ -324,20 +327,21 @@ impl Parser {
                 Dest::Upr(story)
             }
             ("footnote", Some(_), _) => Dest::Text(1),
-            (
-                "header" | "headerl" | "headerr" | "headerf" | "footer" | "footerl" | "footerr"
-                | "footerf",
-                Some(_),
-                _,
-            ) => Dest::Text(2),
-            ("annotation", Some(_), _) => Dest::Text(3),
-            ("shptxt", Some(_), _) => Dest::Text(4),
+            ("header" | "headerl" | "headerr" | "headerf", Some(_), _) => self.own_story(HEADER),
+            ("footer" | "footerl" | "footerr" | "footerf", Some(_), _) => self.own_story(FOOTER),
+            ("annotation", Some(_), _) => Dest::Text(4),
+            ("shptxt", Some(_), _) => Dest::Text(5),
             ("shpinst", Some(story), _) => Dest::Text(story),
             _ if SKIPPED.contains(&word) || starred => Dest::Skip,
             _ => return false,
         };
         self.state.dest = dest;
         true
+    }
+
+    fn own_story(&mut self, name: &'static str) -> Dest {
+        self.stories.push(Story::new(name));
+        Dest::Text(self.stories.len() - 1)
     }
 
     fn word(&mut self, word: &str, param: Option<i32>) {
@@ -551,11 +555,21 @@ mod tests {
     #[test]
     fn notes_headers_and_text_boxes_are_their_own_stories() {
         let doc = rtf("{\\header \\pard H\\par}Body{\\footnote \\pard Note}text\
-             {\\shp{\\*\\shpinst{\\sp{\\sn x}{\\sv 1}}{\\shptxt Box\\par}}{\\shprslt Box}}\\par");
+             {\\shp{\\*\\shpinst{\\sp{\\sn x}{\\sv 1}}{\\shptxt Box\\par}}{\\shprslt Box}}\\par\
+             {\\*\\annotation Remark}{\\footerf F\\par}{\\headerl L\\par G\\par}{\\header H\\par}{\\footer H\\par}");
         let names: Vec<&str> = doc.stories.iter().map(|s| s.name).collect();
         assert_eq!(
             names,
-            ["body", "footnotes", "headers and footers", "text boxes"]
+            [
+                "body",
+                "footnotes",
+                "header",
+                "header",
+                "footer",
+                "footer",
+                "comments",
+                "text boxes"
+            ]
         );
         let text = |s: usize| -> Vec<String> {
             doc.stories[s]
@@ -567,7 +581,11 @@ mod tests {
         assert_eq!(text(0), ["Bodytext"]);
         assert_eq!(text(1), ["Note"]);
         assert_eq!(text(2), ["H"]);
-        assert_eq!(text(3), ["Box"]);
+        assert_eq!(text(3), ["L", "G"], "a second header, and a repeat dropped");
+        assert_eq!(text(4), ["F"]);
+        assert_eq!(text(5), ["H"], "a footer with the text of a header");
+        assert_eq!(text(6), ["Remark"]);
+        assert_eq!(text(7), ["Box"]);
     }
 
     #[test]
