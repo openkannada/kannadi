@@ -54,3 +54,4 @@ The fixture is [nudi-b.tsv](../crates/kannadi/tests/fixtures/nudi-b.tsv), with t
 
 - Letters the documents do not use, such as ಙ, ಞ as a full letter and the subscripts ಖ, ಝ and ಶ, have no entry. ಞ is reported as unencodable; the encoder writes a consonant whose subscript has no glyph as a half form with a visible virama.
 - Budget tables made with PDFMaker for Excel draw some syllables a little off the line, and the PDF reader splits those words across lines, so they read as malformed.
+- Some documents type a space in place of the small circle of ಯ (20 A6 D0 D4). It reads as ಯ when the letter before it is in the same piece of text, as in ಅಭಿಯಾಚನೆ. When a Word file or web page changes font just before the space, the space stays: ಅಭಿ ಯಾಚನೆ. Splitting the test lines at each of their 6,261 positions gives this at 25.
