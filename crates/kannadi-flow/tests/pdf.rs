@@ -26,7 +26,7 @@ fn unicode(line: &Line) -> String {
             Part::Legacy { codes, layout, .. } => {
                 to_unicode(codes, *layout, &Options::default()).text
             }
-            Part::Text(text) | Part::NoTable { text, .. } => text.clone(),
+            Part::Text { text, .. } | Part::NoTable { text, .. } => text.clone(),
         })
         .collect::<String>()
         .trim_end()
@@ -61,7 +61,7 @@ fn a_libreoffice_pdf_reads_as_legacy_parts_and_kept_text() {
     );
     // The English run is kept and the Nudi run after it is legacy codes.
     assert!(
-        matches!(&lines[3].parts[..], [Part::Text(t), Part::Legacy { layout: Layout::Nudi, .. }] if t.starts_with("Rural"))
+        matches!(&lines[3].parts[..], [Part::Text { text: t, .. }, Part::Legacy { layout: Layout::Nudi, .. }] if t.starts_with("Rural"))
     );
     // Its font has no name in the PDF, so its codes tell it is Akruti.
     assert!(matches!(

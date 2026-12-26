@@ -34,7 +34,7 @@ pub fn write(doc: &Document, settings: &Settings, format: &str) -> Result<(Vec<u
                     &location,
                     &mut report,
                 )),
-                Part::Text(text) => out.push_str(text),
+                Part::Text { text, .. } => out.push_str(text),
                 Part::NoTable { font, text } => {
                     *left_out.entry(&doc.fonts[*font].name).or_default() += text.chars().count();
                 }

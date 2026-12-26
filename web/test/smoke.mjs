@@ -72,7 +72,7 @@ const io = {
 // .doc and RTF files read as segments by font layout, in the WebAssembly build.
 const rtf = new TextEncoder().encode("{\\rtf1\\ansi{\\fonttbl{\\f0 Nudi 01 e;}{\\f1 Arial;}}\\f0 P\\'c0\\f1  1\\par\\f0 \\'a3\\par}");
 const word = wasm.readWord(rtf);
-assert.deepEqual([word.texts, word.layouts, Array.from(word.kannadaDigits)], [["PÀ", " 1\n", "£"], ["nudi", "", "nudi"], [0, 0, 0]]);
+assert.deepEqual([word.texts, word.layouts, Array.from(word.kannadaDigits)], [["PÀ", " 1", "\n", "£"], ["nudi", "", "", "nudi"], [0, 0, 0, 0]]);
 word.free();
 assert.throws(() => wasm.readWord(new Uint8Array([1, 2, 3])), /not a Word document/);
 

@@ -430,6 +430,7 @@ pub struct WordText {
     texts: Vec<String>,
     layouts: Vec<String>,
     digits: Vec<u8>,
+    fonts: Vec<String>,
     problem_pages: Vec<u32>,
     skipped_fonts: Vec<String>,
     unreadable: u32,
@@ -458,6 +459,15 @@ impl WordText {
         self.digits.clone()
     }
 
+    /// The font of each segment to keep in a Word file, as the file names it, so
+    /// a font that could not be read can be named. `""` for a segment with a
+    /// layout, for text with no font of its own or typed as Unicode in a legacy
+    /// font, and in PDFs.
+    #[wasm_bindgen(getter)]
+    pub fn fonts(&self) -> Vec<String> {
+        self.fonts.clone()
+    }
+
     /// The numbers of PDF pages, from 1, with text that could not be read: the
     /// page itself, or strings in a font it does not define. Empty for Word files.
     #[wasm_bindgen(getter, js_name = problemPages)]
@@ -481,32 +491,43 @@ impl WordText {
 }
 
 impl WordText {
-    fn push(&mut self, text: &str, layout: Option<legacy::Layout>, digits: bool) {
+    fn push(&mut self, text: &str, layout: Option<legacy::Layout>, digits: bool, font: &str) {
         let layout = layout.map_or("", |l| l.name());
         let digits = u8::from(digits);
         match (
             self.texts.last_mut(),
             self.layouts.last(),
             self.digits.last(),
+            self.fonts.last(),
         ) {
-            (Some(last), Some(l), Some(&d)) if l == layout && d == digits => last.push_str(text),
+            (Some(last), Some(l), Some(&d), Some(f)) if l == layout && d == digits && f == font => {
+                last.push_str(text)
+            }
             _ => {
                 self.texts.push(text.to_string());
                 self.layouts.push(layout.to_string());
                 self.digits.push(digits);
+                self.fonts.push(font.to_string());
             }
         }
     }
 
-    fn push_part(&mut self, part: &kannadi_flow::Part) {
+    fn push_part(&mut self, part: &kannadi_flow::Part, fonts: &[kannadi_flow::Font]) {
+        let name = |font: Option<usize>| {
+            font.and_then(|f| fonts.get(f))
+                .map_or("", |f| f.name.as_str())
+        };
         match part {
             kannadi_flow::Part::Legacy {
                 codes,
                 layout,
                 kannada_digits,
-            } => self.push(codes, Some(*layout), *kannada_digits),
-            kannadi_flow::Part::Text(text) | kannadi_flow::Part::NoTable { text, .. } => {
-                self.push(text, None, false)
+            } => self.push(codes, Some(*layout), *kannada_digits, ""),
+            kannadi_flow::Part::Text { font, text, .. } => {
+                self.push(text, None, false, name(*font))
+            }
+            kannadi_flow::Part::NoTable { font, text } => {
+                self.push(text, None, false, name(Some(*font)))
             }
         }
     }
@@ -517,9 +538,9 @@ impl From<&kannadi_flow::Document> for WordText {
         let mut out = WordText::default();
         for (i, line) in doc.lines(legacy::font_layout).iter().enumerate() {
             if i > 0 {
-                out.push("\n", None, false);
+                out.push("\n", None, false, "");
             }
-            line.iter().for_each(|part| out.push_part(part));
+            line.iter().for_each(|part| out.push_part(part, &doc.fonts));
         }
         out
     }
@@ -685,9 +706,15 @@ mod tests {
                 seg("PÀ", "nudi", 0),
                 seg(" Office ", "", 0),
                 seg("12", "nudi", 1),
-                seg("\nabc ಕ ", "", 0),
+                seg("\n", "", 0),
+                seg("abc", "", 0),
+                seg(" ಕ ", "", 0),
                 seg("dâ", "akruti", 0),
             ]
+        );
+        assert_eq!(
+            w.fonts(),
+            ["", "Arial", "", "", "Shree-Kan-0851", "Arial", ""]
         );
     }
 
@@ -707,10 +734,12 @@ mod tests {
             segments(&w),
             [
                 seg("PÀ", "nudi", 0),
-                seg(" 1\n", "", 0),
+                seg(" 1", "", 0),
+                seg("\n", "", 0),
                 seg("PÀ", "nudi", 0)
             ]
         );
+        assert_eq!(w.fonts(), ["", "Times New Roman", "", ""]);
     }
 
     #[test]

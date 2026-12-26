@@ -17,10 +17,11 @@ These layouts have too little public text for a table. They wait for more docume
 |---|---|---|---|---|
 | AkliteKndPadmini | Akruti family | The Karnataka Repealing and Amending Act of 2003, [PDF](https://web.archive.org/web/20090409222424/http://dpal.kar.nic.in/ao2003/Repealing%20and%20Amending%20Act-K.pdf). No other public document was found. | 19 | Waiting for documents |
 | KN-Nandi (KN-Nandi-Normal, KN-Nandi-Bold) | C-DAC | SSLC model answers of 2019 and 2020 from the Karnataka Secondary Education Examination Board, such as [14E-B](https://web.archive.org/web/20200215100603/http://kseeb.kar.nic.in:80/.%5Cdocs%5CMODEL-ANSWERS-2019%5CFIRST%20LANGUAGE%5C14E-B%20Version.pdf), as Type 1 subsets with Mac glyph names | 15 distinct lines in 3 PDFs | Waiting for documents |
+| Baraha Kan, Baraha Kan New, Baraha Kan Vedic, Baraha Kan Music, Baraha Vijay and Kai Baraha | Baraha, before its BRH fonts | The fonts in Baraha's own packages, up to Baraha 2000. Drawn with them, text typed for BRH Kannada comes out as other letters. Public documents in them were not searched for yet. | 0 | Waiting for documents |
 
 The command-line tool reports text in these fonts as `not converted`, with the text left out, so nothing is converted in the wrong layout.
 
-The board's archive holds about 440 model-answer PDFs, and model answers for the Kannada language papers may have more KN-Nandi text. Documents in either font can be proposed through a GitHub issue.
+The board's archive holds about 440 model-answer PDFs, and model answers for the Kannada language papers may have more KN-Nandi text. Documents in any of these fonts can be proposed through a GitHub issue.
 
 ## Newspaper fonts on archived pages
 

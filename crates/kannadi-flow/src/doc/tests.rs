@@ -26,7 +26,7 @@ fn normal(grpprl: Vec<u8>) -> Style {
 }
 
 fn fonts() -> Vec<&'static str> {
-    vec!["Times New Roman", "Nudi 01 e", "BRH Kannada"]
+    vec![" Times New  Roman ", "Nudi 01 e", "BRH Kannada"]
 }
 
 #[test]

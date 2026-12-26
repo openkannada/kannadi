@@ -289,9 +289,7 @@ pub fn fonts(sttb: &[u8]) -> Vec<Font> {
             .map(|&p| u16::from_le_bytes(p))
             .take_while(|&u| u != 0)
             .collect();
-        out.push(Font {
-            name: String::from_utf16_lossy(&units),
-        });
+        out.push(Font::named(&String::from_utf16_lossy(&units)));
         at += cb + 1 + extra;
     }
     out

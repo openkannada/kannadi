@@ -15,7 +15,7 @@
 //!     lines[0][0],
 //!     Part::Legacy { codes: "PÀ".into(), layout: Layout::Nudi, kannada_digits: false }
 //! );
-//! assert_eq!(lines[0][1], Part::Text(" 12".into()));
+//! assert!(matches!(&lines[0][1], Part::Text { font: Some(1), text, .. } if text == " 12"));
 //! ```
 
 pub mod doc;
@@ -42,6 +42,15 @@ pub fn read(bytes: &[u8]) -> Result<Document> {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Font {
     pub name: String,
+}
+
+impl Font {
+    /// The font with the name a file gives, with no spaces around it and 1 between words.
+    fn named(name: &str) -> Font {
+        Font {
+            name: name.split_whitespace().collect::<Vec<_>>().join(" "),
+        }
+    }
 }
 
 /// Text in 1 font.
